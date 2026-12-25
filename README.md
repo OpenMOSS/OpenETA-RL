@@ -1,6 +1,131 @@
-# OpenETA-RL
+<div align="center">
 
-**OpenETA-RL** is an embodied agent reinforcement learning and evaluation framework built around **Default-Transparent, Denylist-Only** robot workspaces, a **Clean MCP** control interface, **zero-overhead default execution with opt-in `robot_sdk/`**, kernel-level **Landlock + UID isolation**, **5 open-source coding harnesses**, a **1 kHz real-robot Franka FR3 control runtime**, and a **compute-agnostic RLVR core** (PEAR Top-K Score Centering, token-level TIS, mean-only GRPO advantage centering, equal-episode `episode_token_mean` loss aggregation, pass-only effort-conditioned channel-weighted length regularization, and mass-conserving Signed Rebalance).
+# η₀-RL (OpenETA-RL): Towards General Embodied Intelligence
+
+<p>
+  <a href="https://openmoss.ai/"><img src="https://img.shields.io/badge/Project%20Page-openmoss.ai-487AB0?style=flat-square" alt="Project Page"></a>
+  <a href="https://arxiv.org/abs/2608.03924"><img src="https://img.shields.io/badge/Prior%20Work%20(OpenETA)-arXiv%3A2608.03924-B31B1B?style=flat-square" alt="OpenETA arXiv"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-2E7D32?style=flat-square" alt="Apache 2.0 License"></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square" alt="Python 3.10+">
+</p>
+
+<p>
+  <a href="#method-overview">Method</a> •
+  <a href="#main-results">Results</a> •
+  <a href="#real-world-zero-shot-transfer">Real-World Transfer</a> •
+  <a href="#installation">Installation</a> •
+  <a href="#standardized-evaluation">Evaluation</a> •
+  <a href="#real-robot-evaluation-eta_runtimereal">Real-Robot Stack</a> •
+  <a href="#core-rlvr-training-algorithm-eta_rlrl">RLVR Core</a> •
+  <a href="#citation">Citation</a>
+</p>
+
+<img src="assets/fig1_overview.png" alt="η₀-RL Overview: A general Robot-Use Agent trained purely in simulation" width="100%">
+
+</div>
+
+---
+
+## Overview
+
+Building embodied agents that generalize reliably across tasks, environments, and robots has long centered on specialist policies trained from robot demonstrations. Recent frontier multimodal agents point to a complementary paradigm: treating physical manipulation as a native agentic domain solved through perception, code, and tools, so that embodied capability extends a general model alongside its broad intelligence.
+
+**η₀-RL** (**OpenETA-RL**) is a general **Robot-Use Agent (RUA)** trained from `Qwen3.8-27B` purely via simulation reinforcement learning with verifiable rewards (**RLVR**) and **zero human demonstrations**. We pair a flexible, transparent robotics environment across five open-source coding harnesses with automated trajectory and environment auditing, allowing RL to orchestrate the model's native reasoning, coding, and control priors through closed-loop physical feedback.
+
+### Key Highlights
+
+- **Demonstration-Free Simulation RLVR (`11.2% → 79.3%`)**: Trained across 186 simulation tasks with deterministic verifiers only, η₀-RL lifts `Qwen3.8-27B` from **11.2%** to **79.3%** across 438 multi-simulator tasks (*Audited + Criteria*; **79.7%** with verifiers hidden; **68.2%** under raw prompts, still surpassing every baseline).
+- **Strong Out-of-Distribution & Cross-Harness Transfer**: Reaches **82.2%** on unseen **LIBERO-Pro** (200 perturbation tasks), **76.0%** zero-shot on unseen **VLABench** (50 tasks), leads all three unseen **RoboDojo** tasks (**69.3%** / **28.7%** / **21.3%**), and improves all five open-source coding harnesses (`Codex`, `Kimi Code`, `DeepSeek`, `pi`, `OpenCode`) by **+63.1 to +75.1 pp**.
+- **Zero-Shot Real-Robot Transfer Across Embodiments**: Transfers directly from simulation to physical robots with zero real-robot fine-tuning — reaching **86.7%** on a **Franka Research 3** (**100%** Clean table, **100%** Stack plates, **60%** Slot insertion vs. **13.3%** base) alongside four open-ended physical tasks, and generalizing zero-shot to an unseen **Dual-Arm PiPER** platform (**70%** / **20%** / **20%**).
+- **Emergent Physical Self-Debugging**: Autonomously writes diagnostic Python scripts, cross-checks forward kinematics against RGB-D obstacles, switches low-level controllers (`OSC`, `joint_pd`, `cartesian_impedance`, or custom `100 Hz` control laws), and recovers from physical stalls.
+- **Preserves & Improves General Intelligence**: Improves over the base model on every benchmark across 7 spatial, visual, and coding evaluations (17,046 samples): **74.17% → 75.44% (+1.26 pp)**, including **ERQA (+2.75 pp)**, **BLINK (+2.00 pp)**, **3DSRBench (+1.83 pp)**, and **LiveCodeBench v6 (+0.47 pp)**.
+
+---
+
+## Method Overview
+
+<p align="center">
+  <img src="assets/fig3_method.png" alt="η₀-RL Method Overview: Multi-turn rollout, off-policy RLVR, and closed-loop auditing" width="100%">
+</p>
+
+1. **Sandboxed Coding Workspace & Transparent Robot Stack**: Each episode runs inside a kernel-isolated workspace (`Landlock LSM` + `setpriv` UID isolation) wired to a lightweight Clean MCP interface (`observe`, `set_controller`, `execute`, `submit`) across five open-source coding harnesses (`pi`, `codex`, `kimi_code`, `opencode`, `deepseek_harness`). Privileged simulator ground truth stays hidden, while robot specifications, URDF/MJCF models, sensor logs, `robot_sdk/` utilities, and switchable low-level controllers—up to hot-loaded custom `100 Hz` control laws—remain transparently inspectable and opt-in.
+2. **Closed-Loop Coding-Agent Auditing**: Automated pre-admission checks and online trajectory forensics continuously audit prompts, verifiers, physics/SDK edge cases, and task curricula so simulation rewards stay clean and faithful as policy capability scales.
+3. **Off-Policy RLVR with Turn-Level Credit**: Combines deterministic binary verifiers, defect-turn rebalancing, pass-only effort-conditioned channel-weighted length regularization, token-level Truncated Importance Sampling (TIS), mean-only GRPO centering, and PEAR Top-K score centering with equal-episode loss aggregation.
+
+---
+
+## Main Results
+
+### Multi-Simulator & Zero-Shot Unseen Benchmarks
+
+Simulation success rates across standard suites (**LIBERO**, **RoboCasa**, **RoboTwin 2.0**) and unseen benchmarks (**LIBERO-Pro**, **RoboDojo**, **VLABench**), averaged over 5 fixed seeds per task under a matched 250K output-token budget:
+
+| Model | LIBERO (40) | RoboCasa (47) | RoboTwin (50) | LIBERO-Pro (200) | RoboDojo: General Pick-up | RoboDojo: Stack Bowls | RoboDojo: Solve Equation | VLABench (50) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Qwen Base (`Qwen3.8-27B`) | 9.7% | 8.2% | 14.5% | 8.8% | 26.7% | 0.0% | 0.0% | 24.0% |
+| PEAR | 72.0% | 25.1% | 17.2% | 61.5% | 39.9% | 0.7% | 12.2% | 17.2% |
+| Neso-27B | 26.5% | 28.9% | 10.8% | 23.9% | 60.0% | 4.0% | 11.3% | 3.6% |
+| **η₀-RL (Ours)** | **87.0%** | **60.9%** | **66.0%** | **82.2%** | **69.3%** | **28.7%** | **21.3%** | **76.0%** |
+
+> Unseen benchmarks (`LIBERO-Pro`, `RoboDojo`, `VLABench`) use raw task prompts. On dual-arm RoboTwin 2.0, η₀-RL transfers at parity between held-out and trained tasks (**67.1%** on 17 OOD tasks vs. **65.5%** on 33 trained tasks).
+
+### Held-Out OOD Scaling & Multi-Harness Transfer
+
+<p align="center">
+  <img src="assets/fig4_scaling.png" alt="Held-out OOD benchmark scaling and multi-harness transfer during RL" width="100%">
+</p>
+
+### Prompt & Verifier Protocol Ablation
+
+<p align="center">
+  <img src="assets/fig5_ablation.png" alt="Prompt and verifier protocol ablation across benchmarks" width="100%">
+</p>
+
+*Audited + Criteria* performs on par with *Audited Prompt* (verifiers hidden), confirming that resolving instruction ambiguity drives the gain. Even under unmodified *Raw Prompt* without verifier files, η₀-RL outperforms every baseline across all suites.
+
+### Emergent Physical Self-Debugging ("Aha Moment")
+
+<p align="center">
+  <img src="assets/fig2_aha_moment.png" alt="Emergent physical self-debugging on a contact-rich RoboCasa task" width="100%">
+</p>
+
+When default OSC stalls against a mixer head (`30.4 N` peak contact force), η₀-RL inspects telemetry logs, runs forward kinematics against the RGB-D obstacle box, discovers that all four IK branches collide at `wrist1`, reconfigures via collision-free IK under `joint_pd`, clears the obstacle, and completes placement with zero safety violations.
+
+### General Spatial, Visual & Coding Benchmarks
+
+RL in physical simulation preserves and strengthens general intelligence across all 7 general benchmarks (17,046 samples):
+
+<details open>
+<summary><strong>View 7-Benchmark Breakdown (74.17% → 75.44%, +1.26 pp)</strong></summary>
+
+| Benchmark (Metric) | Samples | Qwen Base (%) | η₀-RL (%) | Δ (pp) |
+| :--- | :---: | :---: | :---: | :---: |
+| ERQA (`acc`) | 400 | 64.50 | **67.25** | +2.75 |
+| RealWorldQA (`acc`) | 765 | 82.75 | **83.40** | +0.65 |
+| VSI-Bench (`8-cat macro`) | 5,130 | 54.36 | **55.41** | +1.05 |
+| 3DSRBench (`Circular`) | 5,157 | 68.11 | **69.94** | +1.83 |
+| CV-Bench (`acc`) | 2,638 | 90.98 | **91.08** | +0.10 |
+| BLINK (`acc`) | 1,901 | 79.54 | **81.54** | +2.00 |
+| LiveCodeBench v6 (`pass@1`) | 1,055 | 78.96 | **79.43** | +0.47 |
+| **7-Bench Mean** | **17,046** | **74.17** | **75.44** | **+1.26** |
+
+</details>
+
+---
+
+## Real-World Zero-Shot Transfer
+
+Deployed directly from simulation without any real-robot fine-tuning across both a **Franka Research 3** (`1 kHz` control runtime) and an unseen **Dual-Arm PiPER** embodiment (10 trials per task):
+
+<p align="center">
+  <img src="assets/fig6_real_world.png" alt="Zero-shot real-world transfer on Franka FR3 and unseen Dual-Arm PiPER" width="100%">
+</p>
+
+Beyond quantitative tasks, η₀-RL solves open-ended real-world manipulation and drawing tasks—including multi-tier cup pyramid stacking, active hidden-block search with fall-recovery re-grasping, reference-image mascot sketching, and observational pumpkin sketching:
+
+<p align="center">
+  <img src="assets/fig7_real_demos.png" alt="Open-ended real-world physical demos on Franka FR3" width="100%">
+</p>
 
 ---
 
@@ -8,6 +133,7 @@
 
 ```text
 OpenETA-RL/
+├── assets/                # Paper figures and visual assets
 ├── eta_runtime/
 │   ├── control_v1/        # Simulation environments (LIBERO, LIBERO-Pro, LIBERO-Pro2, RoboSuite,
 │   │                      # RoboCasa, RoboTwin 2.0, and VLABench), Clean MCP server,
@@ -36,7 +162,7 @@ OpenETA-RL/
 
 ---
 
-## 1. Installation
+## Installation
 
 ```bash
 # Evaluation & simulation runtime
@@ -52,9 +178,15 @@ pip install -e ".[real-nuc]"
 pip install -e ".[real-pc2]"
 ```
 
+Run offline unit tests (with `pip install -e ".[dev]"`):
+
+```bash
+pytest
+```
+
 ---
 
-## 2. Standardized Evaluation (Clean MCP + 5 Open-Source Coding Harnesses)
+## Standardized Evaluation
 
 OpenETA-RL evaluates any OpenAI-compatible multimodal endpoint (**vLLM**, **SGLang**, etc.) using the **Clean MCP** interface across 5 open-source coding harnesses (`pi`, `codex`, `kimi_code`, `opencode`, `deepseek_harness`).
 
@@ -72,9 +204,9 @@ python scripts/eval_control_v1.py plan \
 ```
 
 Available presets:
-- `default`: Clean MCP, cuRobo MCP planner, clarified task instructions, read-only public criteria.
-- `no_criteria`: Same as `default` with `task_checker.py` and `success_criteria.json` unlinked from the workspace.
-- `raw_prompt`: Unmodified upstream benchmark instructions with criteria unlinked.
+- `default`: Clean MCP, cuRobo MCP planner, clarified task instructions, read-only public criteria (*Audited + Criteria*).
+- `no_criteria`: Same as `default` with `task_checker.py` and `success_criteria.json` unlinked from the workspace (*Audited Prompt*).
+- `raw_prompt`: Unmodified upstream benchmark instructions with criteria unlinked (*Raw Prompt*).
 - `curobo_lib`: Same as `default` using the cuRobo Python library interface instead of MCP tools.
 
 ### Run & Score Locally Against Any OpenAI-Compatible Server
@@ -98,7 +230,7 @@ python scripts/eval_control_v1.py score \
 
 ---
 
-## 3. Real-Robot Evaluation (`eta_runtime/real`)
+## Real-Robot Evaluation (`eta_runtime/real`)
 
 The real-robot stack mirrors the simulation **Clean MCP + `robot_sdk/`** contract on a physical **Franka Research 3 (FR3)** + **Robotiq 2F-85** gripper + **3× ZED RGB-D cameras** split across two machines:
 
@@ -132,7 +264,7 @@ See [eta_runtime/real/README.md](eta_runtime/real/README.md) for the full wire p
 
 ---
 
-## 4. Core RLVR Training Algorithm (`eta_rl/rl/`)
+## Core RLVR Training Algorithm (`eta_rl/rl/`)
 
 The `eta_rl/rl/` package exposes the compute-agnostic core of our RLVR training algorithm in pure PyTorch + FSDP2, cleanly separated from cluster orchestration:
 
@@ -150,7 +282,31 @@ The `eta_rl/rl/` package exposes the compute-agnostic core of our RLVR training 
 
 ---
 
-## 5. Acknowledgements
+## Citation
+
+If you find **η₀-RL (OpenETA-RL)** or **OpenETA** useful in your research, please consider citing:
+
+```bibtex
+@misc{openmoss2026eta0rl,
+  title  = {$\eta_0$-RL: Towards General Embodied Intelligence},
+  author = {OpenMOSS},
+  year   = {2026},
+  url    = {https://github.com/OpenMOSS/OpenETA-RL}
+}
+
+@article{chen2026openeta,
+  author        = {Yitong Chen and Zezheng Huai and Sixian Li and Yubang Wang and Haozhe Zhang and Yifei Zhang and Hechang Chen and Jingjing Gong and Yu-Gang Jiang and Xipeng Qiu},
+  title         = {ETA: A New Agentic Paradigm for Embodied Tasks},
+  journal       = {arXiv preprint arXiv:2608.03924},
+  archivePrefix = {arXiv},
+  eprint        = {2608.03924},
+  year          = {2026}
+}
+```
+
+---
+
+## Acknowledgements
 
 OpenETA-RL builds upon and draws inspiration from many outstanding open-source projects and research efforts. We gratefully acknowledge:
 
