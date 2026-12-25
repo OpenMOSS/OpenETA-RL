@@ -4,6 +4,112 @@
    Forest/Sage Green reserved for "Ours" (η₀-RL) data highlights.
    ========================================================================== */
 
+/* Self-hosted WOFF2 fonts (zero external Google Fonts dependency) */
+@font-face {
+  font-family: 'DM Sans';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/dm-sans-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'DM Sans';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/dm-sans-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../fonts/dm-sans-normal-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'DM Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../fonts/dm-sans-normal-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('../fonts/jetbrains-mono-normal-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('../fonts/jetbrains-mono-normal-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('../fonts/jetbrains-mono-normal-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'STIX Two Text';
+  font-style: italic;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url('../fonts/stix-two-text-italic-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'STIX Two Text';
+  font-style: italic;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url('../fonts/stix-two-text-italic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'STIX Two Text';
+  font-style: italic;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url('../fonts/stix-two-text-italic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'STIX Two Text';
+  font-style: normal;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url('../fonts/stix-two-text-normal-greek.woff2') format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+@font-face {
+  font-family: 'STIX Two Text';
+  font-style: normal;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url('../fonts/stix-two-text-normal-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'STIX Two Text';
+  font-style: normal;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url('../fonts/stix-two-text-normal-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   /* Surfaces */
   --bg: #f5f4ed;
@@ -98,82 +204,35 @@ img, video, svg {
   max-width: 100%;
 }
 
-.eta-rl {
-  display: inline;
-  white-space: nowrap;
-  font-family: var(--sans);
-  font-style: normal;
-  letter-spacing: -0.02em;
-}
-
-.eta-rl .eta-g {
+.eta-sym {
   font-family: "STIX Two Text", "STIXGeneral", "Times New Roman", "Cambria Math", Georgia, serif;
   font-style: italic;
   font-weight: 600;
-  font-size: 1.07em;
   letter-spacing: 0;
-  margin-right: -0.04em;
+  white-space: nowrap;
 }
 
-.eta-rl sub {
-  font-family: "STIX Two Text", "STIXGeneral", "Times New Roman", Georgia, serif;
+.eta-sym sub {
+  font-family: var(--sans);
   font-style: normal;
-  font-size: 0.62em;
-  font-weight: 600;
-  line-height: 0;
-  position: relative;
-  top: 0.16em;
-  vertical-align: baseline;
-  margin-left: 0;
-  margin-right: -0.01em;
-}
-
-.eta-rl .eta-hy {
-  font-family: "STIX Two Text", "STIXGeneral", "Times New Roman", Georgia, serif;
-  font-style: normal;
-  font-weight: 500;
-  display: inline-block;
-  margin: 0 0.01em 0 0.02em;
-  position: relative;
-  top: -0.03em;
-}
-
-strong .eta-rl .eta-g,
-strong .eta-rl sub,
-h1 .eta-rl .eta-g,
-h1 .eta-rl sub,
-h2 .eta-rl .eta-g,
-h2 .eta-rl sub,
-h3 .eta-rl .eta-g,
-h3 .eta-rl sub,
-th .eta-rl .eta-g,
-th .eta-rl sub,
-tr.row-ours .eta-rl .eta-g,
-tr.row-ours .eta-rl sub {
-  font-weight: 700;
-}
-
-.hero-title .eta-rl {
-  letter-spacing: -0.03em;
-}
-
-.hero-title .eta-rl .eta-g {
-  font-size: 1.06em;
-  font-weight: 600;
-  margin-right: -0.05em;
-}
-
-.hero-title .eta-rl sub {
   font-size: 0.56em;
+  vertical-align: -0.18em;
+  line-height: 0;
   font-weight: 600;
-  top: 0.14em;
-  margin-right: 0;
+  margin-left: -0.02em;
+  margin-right: 0.02em;
 }
 
-.hero-title .eta-rl .eta-hy {
+.hero-title .eta-sym {
+  font-size: 1.08em;
   font-weight: 500;
-  margin: 0 0.01em;
-  top: -0.04em;
+}
+
+.hero-title .eta-sym sub {
+  font-size: 0.48em;
+  vertical-align: -0.14em;
+  margin-left: -0.05em;
+  margin-right: 0.02em;
 }
 
 .tnum {
@@ -244,13 +303,13 @@ tr.row-ours .eta-rl sub {
 }
 
 .nav-project-tag {
-  font-family: var(--sans);
-  font-size: 13.5px;
+  font-family: var(--mono);
+  font-size: 13px;
   font-weight: 600;
   color: var(--ink);
   background: var(--bg-soft);
   border: 1px solid var(--line-strong);
-  padding: 2px 9px;
+  padding: 2px 8px;
   border-radius: 5px;
   letter-spacing: -0.01em;
 }
@@ -2142,20 +2201,16 @@ tr.row-ours .eta-rl sub {
 }
 
 .mb-vbar-chart.is-compact .vbar-grid,
-.mb-vbar-chart.is-compact .vbar-labels,
-.vbar-chart.is-compact-ab .vbar-grid,
-.vbar-chart.is-compact-ab .vbar-labels {
+.mb-vbar-chart.is-compact .vbar-labels {
   gap: 6px;
   min-width: 720px;
 }
 
-.mb-vbar-chart.is-compact .vbar-lbl,
-.vbar-chart.is-compact-ab .vbar-lbl {
+.mb-vbar-chart.is-compact .vbar-lbl {
   font-size: 11.5px;
 }
 
-.mb-vbar-chart.is-compact .vbar-val,
-.vbar-chart.is-compact-ab .vbar-val {
+.mb-vbar-chart.is-compact .vbar-val {
   font-size: 9.8px;
 }
 
