@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS & editor junk
+.DS_Store
+._*
+Thumbs.db
+.vscode/
+.idea/
+
+# Runtime logs, recordings, and local hardware configs
+runs/
+hil_logs/
+*.mp4
+*.log
+*.pid
+configs/pc2.json
+configs/calibration_info.json
+.env
+.env.*
+node_modules/

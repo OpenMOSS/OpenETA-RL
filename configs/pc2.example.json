@@ -1,0 +1,13 @@
+{
+  "controller": "172.16.0.2",
+  "rpc_port": 4243,
+  "external_serial": 10000001,
+  "auxiliary_serial": 10000002,
+  "wrist_serial": 10000003,
+  "wrist_depth_scale": 1.0,
+  "calibration": "/path/to/calibration_info.json",
+  "depth_mode": "NEURAL",
+  "depth_confidence_threshold": 90,
+  "depth_texture_confidence_threshold": 100,
+  "depth_median_frames": 1
+}

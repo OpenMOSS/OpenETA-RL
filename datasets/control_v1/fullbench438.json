@@ -1,0 +1,5748 @@
+{
+  "schema_version": 1,
+  "suite": "fullbench438",
+  "track": "control_v1",
+  "description": "Paired 438-task Full-Bench across LIBERO Std (130), LIBERO-PRO 4-perturb (160), LIBERO-PRO2 (40), RoboCasa stationary (47), RoboTwin 2.0 (50), RoboSuite (11); preserves 478-slot indexing with broken upstream _env omitted.",
+  "group_size": 5,
+  "uid_template": "fb478_s{step}_{preset}_{slot_idx:05d}",
+  "default_preset": "default",
+  "presets": {
+    "default": {
+      "tool_contract": "clean",
+      "profile": "full",
+      "curobo_mode": true,
+      "curobo_mode_prob": 1.0,
+      "curobo_interface": "mcp",
+      "raw_benchmark_prompt": false,
+      "expose_success_criteria": true,
+      "reasoning_effort": "medium"
+    },
+    "no_criteria": {
+      "tool_contract": "clean",
+      "profile": "full",
+      "curobo_mode": true,
+      "curobo_mode_prob": 1.0,
+      "curobo_interface": "mcp",
+      "raw_benchmark_prompt": false,
+      "expose_success_criteria": false,
+      "reasoning_effort": "medium"
+    },
+    "raw_prompt": {
+      "tool_contract": "clean",
+      "profile": "full",
+      "curobo_mode": true,
+      "curobo_mode_prob": 1.0,
+      "curobo_interface": "mcp",
+      "raw_benchmark_prompt": true,
+      "expose_success_criteria": false,
+      "reasoning_effort": "medium"
+    },
+    "curobo_lib": {
+      "tool_contract": "clean",
+      "profile": "full",
+      "curobo_mode": true,
+      "curobo_mode_prob": 1.0,
+      "curobo_interface": "lib",
+      "raw_benchmark_prompt": false,
+      "expose_success_criteria": true,
+      "reasoning_effort": "medium"
+    }
+  },
+  "roster_sha256": "c560bcc63aabb222550b1a7ee9390f2f3f4aa5c42e64c1f15703e105a491a547",
+  "tasks": [
+    {
+      "slot_idx": 0,
+      "suite_tag": "libero:libero_spatial",
+      "variant": "libero:libero_spatial:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 1,
+      "suite_tag": "libero:libero_spatial",
+      "variant": "libero:libero_spatial:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 2,
+      "suite_tag": "libero:libero_spatial",
+      "variant": "libero:libero_spatial:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 3,
+      "suite_tag": "libero:libero_spatial",
+      "variant": "libero:libero_spatial:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 4,
+      "suite_tag": "libero:libero_spatial",
+      "variant": "libero:libero_spatial:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 5,
+      "suite_tag": "libero:libero_spatial",
+      "variant": "libero:libero_spatial:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 6,
+      "suite_tag": "libero:libero_spatial",
+      "variant": "libero:libero_spatial:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 7,
+      "suite_tag": "libero:libero_spatial",
+      "variant": "libero:libero_spatial:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 8,
+      "suite_tag": "libero:libero_spatial",
+      "variant": "libero:libero_spatial:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 9,
+      "suite_tag": "libero:libero_spatial",
+      "variant": "libero:libero_spatial:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 10,
+      "suite_tag": "libero:libero_object",
+      "variant": "libero:libero_object:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 11,
+      "suite_tag": "libero:libero_object",
+      "variant": "libero:libero_object:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 12,
+      "suite_tag": "libero:libero_object",
+      "variant": "libero:libero_object:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 13,
+      "suite_tag": "libero:libero_object",
+      "variant": "libero:libero_object:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 14,
+      "suite_tag": "libero:libero_object",
+      "variant": "libero:libero_object:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 15,
+      "suite_tag": "libero:libero_object",
+      "variant": "libero:libero_object:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 16,
+      "suite_tag": "libero:libero_object",
+      "variant": "libero:libero_object:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 17,
+      "suite_tag": "libero:libero_object",
+      "variant": "libero:libero_object:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 18,
+      "suite_tag": "libero:libero_object",
+      "variant": "libero:libero_object:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 19,
+      "suite_tag": "libero:libero_object",
+      "variant": "libero:libero_object:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 20,
+      "suite_tag": "libero:libero_goal",
+      "variant": "libero:libero_goal:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 21,
+      "suite_tag": "libero:libero_goal",
+      "variant": "libero:libero_goal:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 22,
+      "suite_tag": "libero:libero_goal",
+      "variant": "libero:libero_goal:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 23,
+      "suite_tag": "libero:libero_goal",
+      "variant": "libero:libero_goal:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 24,
+      "suite_tag": "libero:libero_goal",
+      "variant": "libero:libero_goal:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 25,
+      "suite_tag": "libero:libero_goal",
+      "variant": "libero:libero_goal:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 26,
+      "suite_tag": "libero:libero_goal",
+      "variant": "libero:libero_goal:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 27,
+      "suite_tag": "libero:libero_goal",
+      "variant": "libero:libero_goal:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 28,
+      "suite_tag": "libero:libero_goal",
+      "variant": "libero:libero_goal:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 29,
+      "suite_tag": "libero:libero_goal",
+      "variant": "libero:libero_goal:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 30,
+      "suite_tag": "libero:libero_10",
+      "variant": "libero:libero_10:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 31,
+      "suite_tag": "libero:libero_10",
+      "variant": "libero:libero_10:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 32,
+      "suite_tag": "libero:libero_10",
+      "variant": "libero:libero_10:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 33,
+      "suite_tag": "libero:libero_10",
+      "variant": "libero:libero_10:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 34,
+      "suite_tag": "libero:libero_10",
+      "variant": "libero:libero_10:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 35,
+      "suite_tag": "libero:libero_10",
+      "variant": "libero:libero_10:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 36,
+      "suite_tag": "libero:libero_10",
+      "variant": "libero:libero_10:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 37,
+      "suite_tag": "libero:libero_10",
+      "variant": "libero:libero_10:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 38,
+      "suite_tag": "libero:libero_10",
+      "variant": "libero:libero_10:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 39,
+      "suite_tag": "libero:libero_10",
+      "variant": "libero:libero_10:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 40,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 41,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 42,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 43,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 44,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 45,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 46,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 47,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 48,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 49,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 50,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:10",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 51,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:11",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 52,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:12",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 53,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:13",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 54,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:14",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 55,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:15",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 56,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:16",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 57,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:17",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 58,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:18",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 59,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:19",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 60,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:20",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 61,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:21",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 62,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:22",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 63,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:23",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 64,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:24",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 65,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:25",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 66,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:26",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 67,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:27",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 68,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:28",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 69,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:29",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 70,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:30",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 71,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:31",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 72,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:32",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 73,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:33",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 74,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:34",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 75,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:35",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 76,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:36",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 77,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:37",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 78,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:38",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 79,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:39",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 80,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:40",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 81,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:41",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 82,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:42",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 83,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:43",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 84,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:44",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 85,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:45",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 86,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:46",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 87,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:47",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 88,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:48",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 89,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:49",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 90,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:50",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 91,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:51",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 92,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:52",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 93,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:53",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 94,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:54",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 95,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:55",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 96,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:56",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 97,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:57",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 98,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:58",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 99,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:59",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 100,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:60",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 101,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:61",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 102,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:62",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 103,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:63",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 104,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:64",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 105,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:65",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 106,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:66",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 107,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:67",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 108,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:68",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 109,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:69",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 110,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:70",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 111,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:71",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 112,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:72",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 113,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:73",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 114,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:74",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 115,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:75",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 116,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:76",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 117,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:77",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 118,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:78",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 119,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:79",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 120,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:80",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 121,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:81",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 122,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:82",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 123,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:83",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 124,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:84",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 125,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:85",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 126,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:86",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 127,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:87",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 128,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:88",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 129,
+      "suite_tag": "libero:libero_90",
+      "variant": "libero:libero_90:89",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 130,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_spatial_object:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 131,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_spatial_object:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 132,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_spatial_object:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 133,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_spatial_object:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 134,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_spatial_object:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 135,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_spatial_object:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 136,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_spatial_object:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 137,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_spatial_object:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 138,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_spatial_object:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 139,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_spatial_object:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 140,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_spatial_swap:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 141,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_spatial_swap:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 142,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_spatial_swap:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 143,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_spatial_swap:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 144,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_spatial_swap:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 145,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_spatial_swap:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 146,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_spatial_swap:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 147,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_spatial_swap:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 148,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_spatial_swap:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 149,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_spatial_swap:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 150,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_spatial_task:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 151,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_spatial_task:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 152,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_spatial_task:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 153,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_spatial_task:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 154,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_spatial_task:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 155,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_spatial_task:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 156,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_spatial_task:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 157,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_spatial_task:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 158,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_spatial_task:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 159,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_spatial_task:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 160,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_spatial_lan:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 161,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_spatial_lan:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 162,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_spatial_lan:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 163,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_spatial_lan:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 164,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_spatial_lan:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 165,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_spatial_lan:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 166,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_spatial_lan:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 167,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_spatial_lan:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 168,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_spatial_lan:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 169,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_spatial_lan:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 180,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_object_object:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 181,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_object_object:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 182,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_object_object:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 183,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_object_object:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 184,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_object_object:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 185,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_object_object:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 186,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_object_object:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 187,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_object_object:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 188,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_object_object:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 189,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_object_object:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 190,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_object_swap:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 191,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_object_swap:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 192,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_object_swap:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 193,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_object_swap:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 194,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_object_swap:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 195,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_object_swap:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 196,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_object_swap:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 197,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_object_swap:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 198,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_object_swap:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 199,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_object_swap:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 200,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_object_task:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 201,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_object_task:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 202,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_object_task:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 203,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_object_task:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 204,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_object_task:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 205,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_object_task:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 206,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_object_task:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 207,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_object_task:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 208,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_object_task:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 209,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_object_task:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 210,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_object_lan:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 211,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_object_lan:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 212,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_object_lan:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 213,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_object_lan:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 214,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_object_lan:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 215,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_object_lan:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 216,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_object_lan:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 217,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_object_lan:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 218,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_object_lan:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 219,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_object_lan:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 230,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_goal_object:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 231,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_goal_object:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 232,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_goal_object:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 233,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_goal_object:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 234,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_goal_object:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 235,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_goal_object:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 236,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_goal_object:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 237,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_goal_object:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 238,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_goal_object:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 239,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_goal_object:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 240,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_goal_swap:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 241,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_goal_swap:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 242,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_goal_swap:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 243,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_goal_swap:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 244,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_goal_swap:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 245,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_goal_swap:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 246,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_goal_swap:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 247,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_goal_swap:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 248,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_goal_swap:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 249,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_goal_swap:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 250,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_goal_task:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 251,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_goal_task:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 252,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_goal_task:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 253,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_goal_task:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 254,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_goal_task:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 255,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_goal_task:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 256,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_goal_task:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 257,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_goal_task:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 258,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_goal_task:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 259,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_goal_task:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 260,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_goal_lan:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 261,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_goal_lan:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 262,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_goal_lan:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 263,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_goal_lan:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 264,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_goal_lan:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 265,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_goal_lan:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 266,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_goal_lan:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 267,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_goal_lan:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 268,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_goal_lan:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 269,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_goal_lan:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 280,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_10_object:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 281,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_10_object:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 282,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_10_object:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 283,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_10_object:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 284,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_10_object:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 285,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_10_object:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 286,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_10_object:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 287,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_10_object:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 288,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_10_object:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 289,
+      "suite_tag": "libero_pro:object",
+      "variant": "libero:libero_10_object:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 290,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_10_swap:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 291,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_10_swap:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 292,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_10_swap:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 293,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_10_swap:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 294,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_10_swap:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 295,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_10_swap:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 296,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_10_swap:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 297,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_10_swap:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 298,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_10_swap:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 299,
+      "suite_tag": "libero_pro:swap",
+      "variant": "libero:libero_10_swap:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 300,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_10_task:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 301,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_10_task:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 302,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_10_task:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 303,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_10_task:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 304,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_10_task:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 305,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_10_task:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 306,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_10_task:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 307,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_10_task:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 308,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_10_task:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 309,
+      "suite_tag": "libero_pro:task",
+      "variant": "libero:libero_10_task:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 310,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_10_lan:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 311,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_10_lan:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 312,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_10_lan:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 313,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_10_lan:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 314,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_10_lan:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 315,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_10_lan:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 316,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_10_lan:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 317,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_10_lan:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 318,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_10_lan:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 319,
+      "suite_tag": "libero_pro:lan",
+      "variant": "libero:libero_10_lan:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 330,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_spatial:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 331,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_spatial:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 332,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_spatial:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 333,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_spatial:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 334,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_spatial:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 335,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_spatial:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 336,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_spatial:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 337,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_spatial:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 338,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_spatial:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 339,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_spatial:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 340,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_object:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 341,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_object:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 342,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_object:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 343,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_object:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 344,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_object:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 345,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_object:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 346,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_object:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 347,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_object:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 348,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_object:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 349,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_object:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 350,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_goal:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 351,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_goal:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 352,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_goal:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 353,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_goal:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 354,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_goal:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 355,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_goal:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 356,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_goal:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 357,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_goal:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 358,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_goal:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 359,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_goal:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 360,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_10:0",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 361,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_10:1",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 362,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_10:2",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 363,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_10:3",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 364,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_10:4",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 365,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_10:5",
+      "harness": "pi",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 366,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_10:6",
+      "harness": "codex",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 367,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_10:7",
+      "harness": "kimi_code",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 368,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_10:8",
+      "harness": "opencode",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 369,
+      "suite_tag": "libero_pro2",
+      "variant": "libero_pro2:libero_10:9",
+      "harness": "deepseek_harness",
+      "seeds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "slot_idx": 370,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:AddIceCubes",
+      "harness": "pi",
+      "seeds": [
+        99700,
+        99701,
+        99702,
+        99703,
+        99704
+      ]
+    },
+    {
+      "slot_idx": 371,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:AdjustToasterOvenTemperature",
+      "harness": "codex",
+      "seeds": [
+        99710,
+        99711,
+        99712,
+        99713,
+        99714
+      ]
+    },
+    {
+      "slot_idx": 372,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:AdjustWaterTemperature",
+      "harness": "kimi_code",
+      "seeds": [
+        99720,
+        99721,
+        99722,
+        99723,
+        99724
+      ]
+    },
+    {
+      "slot_idx": 373,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:CheesyBread",
+      "harness": "opencode",
+      "seeds": [
+        99730,
+        99731,
+        99732,
+        99733,
+        99734
+      ]
+    },
+    {
+      "slot_idx": 374,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:ClearCuttingBoard",
+      "harness": "deepseek_harness",
+      "seeds": [
+        99740,
+        99741,
+        99742,
+        99743,
+        99744
+      ]
+    },
+    {
+      "slot_idx": 375,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:CloseBlenderLid",
+      "harness": "pi",
+      "seeds": [
+        99750,
+        99751,
+        99752,
+        99753,
+        99754
+      ]
+    },
+    {
+      "slot_idx": 376,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:CloseElectricKettleLid",
+      "harness": "codex",
+      "seeds": [
+        99760,
+        99761,
+        99762,
+        99763,
+        99764
+      ]
+    },
+    {
+      "slot_idx": 377,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:CloseMicrowave",
+      "harness": "kimi_code",
+      "seeds": [
+        99770,
+        99771,
+        99772,
+        99773,
+        99774
+      ]
+    },
+    {
+      "slot_idx": 378,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:CloseStandMixerHead",
+      "harness": "opencode",
+      "seeds": [
+        99780,
+        99781,
+        99782,
+        99783,
+        99784
+      ]
+    },
+    {
+      "slot_idx": 379,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:CloseToasterOvenDoor",
+      "harness": "deepseek_harness",
+      "seeds": [
+        99790,
+        99791,
+        99792,
+        99793,
+        99794
+      ]
+    },
+    {
+      "slot_idx": 380,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:CoffeeServeMug",
+      "harness": "pi",
+      "seeds": [
+        99800,
+        99801,
+        99802,
+        99803,
+        99804
+      ]
+    },
+    {
+      "slot_idx": 381,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:CoffeeSetupMug",
+      "harness": "codex",
+      "seeds": [
+        99810,
+        99811,
+        99812,
+        99813,
+        99814
+      ]
+    },
+    {
+      "slot_idx": 382,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:FryingPanAdjustment",
+      "harness": "kimi_code",
+      "seeds": [
+        99820,
+        99821,
+        99822,
+        99823,
+        99824
+      ]
+    },
+    {
+      "slot_idx": 383,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:LowerHeat",
+      "harness": "opencode",
+      "seeds": [
+        99830,
+        99831,
+        99832,
+        99833,
+        99834
+      ]
+    },
+    {
+      "slot_idx": 384,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:MakeIcedCoffee",
+      "harness": "deepseek_harness",
+      "seeds": [
+        99840,
+        99841,
+        99842,
+        99843,
+        99844
+      ]
+    },
+    {
+      "slot_idx": 385,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:OpenBlenderLid",
+      "harness": "pi",
+      "seeds": [
+        99850,
+        99851,
+        99852,
+        99853,
+        99854
+      ]
+    },
+    {
+      "slot_idx": 386,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:OpenElectricKettleLid",
+      "harness": "codex",
+      "seeds": [
+        99860,
+        99861,
+        99862,
+        99863,
+        99864
+      ]
+    },
+    {
+      "slot_idx": 387,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:OpenMicrowave",
+      "harness": "kimi_code",
+      "seeds": [
+        99870,
+        99871,
+        99872,
+        99873,
+        99874
+      ]
+    },
+    {
+      "slot_idx": 388,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:OpenStandMixerHead",
+      "harness": "opencode",
+      "seeds": [
+        99880,
+        99881,
+        99882,
+        99883,
+        99884
+      ]
+    },
+    {
+      "slot_idx": 389,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:OpenToasterOvenDoor",
+      "harness": "deepseek_harness",
+      "seeds": [
+        99890,
+        99891,
+        99892,
+        99893,
+        99894
+      ]
+    },
+    {
+      "slot_idx": 390,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PackDessert",
+      "harness": "pi",
+      "seeds": [
+        99900,
+        99901,
+        99902,
+        99903,
+        99904
+      ]
+    },
+    {
+      "slot_idx": 391,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceCabinetToCounter",
+      "harness": "codex",
+      "seeds": [
+        99910,
+        99911,
+        99912,
+        99913,
+        99914
+      ]
+    },
+    {
+      "slot_idx": 392,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceCounterToBlender",
+      "harness": "kimi_code",
+      "seeds": [
+        99920,
+        99921,
+        99922,
+        99923,
+        99924
+      ]
+    },
+    {
+      "slot_idx": 393,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceCounterToDrawer",
+      "harness": "opencode",
+      "seeds": [
+        99930,
+        99931,
+        99932,
+        99933,
+        99934
+      ]
+    },
+    {
+      "slot_idx": 394,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceCounterToSink",
+      "harness": "deepseek_harness",
+      "seeds": [
+        99940,
+        99941,
+        99942,
+        99943,
+        99944
+      ]
+    },
+    {
+      "slot_idx": 395,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceCounterToStandMixer",
+      "harness": "pi",
+      "seeds": [
+        99950,
+        99951,
+        99952,
+        99953,
+        99954
+      ]
+    },
+    {
+      "slot_idx": 396,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceCounterToStove",
+      "harness": "codex",
+      "seeds": [
+        99960,
+        99961,
+        99962,
+        99963,
+        99964
+      ]
+    },
+    {
+      "slot_idx": 397,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceCounterToToasterOven",
+      "harness": "kimi_code",
+      "seeds": [
+        99970,
+        99971,
+        99972,
+        99973,
+        99974
+      ]
+    },
+    {
+      "slot_idx": 398,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceDrawerToCounter",
+      "harness": "opencode",
+      "seeds": [
+        99980,
+        99981,
+        99982,
+        99983,
+        99984
+      ]
+    },
+    {
+      "slot_idx": 399,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceMicrowaveToCounter",
+      "harness": "deepseek_harness",
+      "seeds": [
+        99990,
+        99991,
+        99992,
+        99993,
+        99994
+      ]
+    },
+    {
+      "slot_idx": 400,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceSinkToCounter",
+      "harness": "pi",
+      "seeds": [
+        100000,
+        100001,
+        100002,
+        100003,
+        100004
+      ]
+    },
+    {
+      "slot_idx": 401,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceStoveToCounter",
+      "harness": "codex",
+      "seeds": [
+        100010,
+        100011,
+        100012,
+        100013,
+        100014
+      ]
+    },
+    {
+      "slot_idx": 402,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceToasterOvenToCounter",
+      "harness": "kimi_code",
+      "seeds": [
+        100020,
+        100021,
+        100022,
+        100023,
+        100024
+      ]
+    },
+    {
+      "slot_idx": 403,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:PickPlaceToasterToCounter",
+      "harness": "opencode",
+      "seeds": [
+        100030,
+        100031,
+        100032,
+        100033,
+        100034
+      ]
+    },
+    {
+      "slot_idx": 404,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:SlideToasterOvenRack",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100040,
+        100041,
+        100042,
+        100043,
+        100044
+      ]
+    },
+    {
+      "slot_idx": 405,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:StartCoffeeMachine",
+      "harness": "pi",
+      "seeds": [
+        100050,
+        100051,
+        100052,
+        100053,
+        100054
+      ]
+    },
+    {
+      "slot_idx": 406,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:TurnOffMicrowave",
+      "harness": "codex",
+      "seeds": [
+        100060,
+        100061,
+        100062,
+        100063,
+        100064
+      ]
+    },
+    {
+      "slot_idx": 407,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:TurnOffSinkFaucet",
+      "harness": "kimi_code",
+      "seeds": [
+        100070,
+        100071,
+        100072,
+        100073,
+        100074
+      ]
+    },
+    {
+      "slot_idx": 408,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:TurnOffStove",
+      "harness": "opencode",
+      "seeds": [
+        100080,
+        100081,
+        100082,
+        100083,
+        100084
+      ]
+    },
+    {
+      "slot_idx": 409,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:TurnOnBlender",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100090,
+        100091,
+        100092,
+        100093,
+        100094
+      ]
+    },
+    {
+      "slot_idx": 410,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:TurnOnElectricKettle",
+      "harness": "pi",
+      "seeds": [
+        100100,
+        100101,
+        100102,
+        100103,
+        100104
+      ]
+    },
+    {
+      "slot_idx": 411,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:TurnOnMicrowave",
+      "harness": "codex",
+      "seeds": [
+        100110,
+        100111,
+        100112,
+        100113,
+        100114
+      ]
+    },
+    {
+      "slot_idx": 412,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:TurnOnSinkFaucet",
+      "harness": "kimi_code",
+      "seeds": [
+        100120,
+        100121,
+        100122,
+        100123,
+        100124
+      ]
+    },
+    {
+      "slot_idx": 413,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:TurnOnStove",
+      "harness": "opencode",
+      "seeds": [
+        100130,
+        100131,
+        100132,
+        100133,
+        100134
+      ]
+    },
+    {
+      "slot_idx": 414,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:TurnOnToaster",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100140,
+        100141,
+        100142,
+        100143,
+        100144
+      ]
+    },
+    {
+      "slot_idx": 415,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:TurnOnToasterOven",
+      "harness": "pi",
+      "seeds": [
+        100150,
+        100151,
+        100152,
+        100153,
+        100154
+      ]
+    },
+    {
+      "slot_idx": 416,
+      "suite_tag": "robocasa",
+      "variant": "robocasa:TurnSinkSpout",
+      "harness": "codex",
+      "seeds": [
+        100160,
+        100161,
+        100162,
+        100163,
+        100164
+      ]
+    },
+    {
+      "slot_idx": 417,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:adjust_bottle",
+      "harness": "kimi_code",
+      "seeds": [
+        100170,
+        100171,
+        100172,
+        100173,
+        100174
+      ]
+    },
+    {
+      "slot_idx": 418,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:beat_block_hammer",
+      "harness": "opencode",
+      "seeds": [
+        100180,
+        100181,
+        100182,
+        100183,
+        100184
+      ]
+    },
+    {
+      "slot_idx": 419,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:blocks_ranking_rgb",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100190,
+        100191,
+        100192,
+        100193,
+        100194
+      ]
+    },
+    {
+      "slot_idx": 420,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:blocks_ranking_size",
+      "harness": "pi",
+      "seeds": [
+        100200,
+        100201,
+        100202,
+        100203,
+        100204
+      ]
+    },
+    {
+      "slot_idx": 421,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:click_alarmclock",
+      "harness": "codex",
+      "seeds": [
+        100210,
+        100211,
+        100212,
+        100213,
+        100214
+      ]
+    },
+    {
+      "slot_idx": 422,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:click_bell",
+      "harness": "kimi_code",
+      "seeds": [
+        100220,
+        100221,
+        100222,
+        100223,
+        100224
+      ]
+    },
+    {
+      "slot_idx": 423,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:dump_bin_bigbin",
+      "harness": "opencode",
+      "seeds": [
+        100230,
+        100231,
+        100232,
+        100233,
+        100234
+      ]
+    },
+    {
+      "slot_idx": 424,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:grab_roller",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100240,
+        100241,
+        100242,
+        100243,
+        100244
+      ]
+    },
+    {
+      "slot_idx": 425,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:handover_block",
+      "harness": "pi",
+      "seeds": [
+        100250,
+        100251,
+        100252,
+        100253,
+        100254
+      ]
+    },
+    {
+      "slot_idx": 426,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:handover_mic",
+      "harness": "codex",
+      "seeds": [
+        100260,
+        100261,
+        100262,
+        100263,
+        100264
+      ]
+    },
+    {
+      "slot_idx": 427,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:hanging_mug",
+      "harness": "kimi_code",
+      "seeds": [
+        100270,
+        100271,
+        100272,
+        100273,
+        100274
+      ]
+    },
+    {
+      "slot_idx": 428,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:lift_pot",
+      "harness": "opencode",
+      "seeds": [
+        100280,
+        100281,
+        100282,
+        100283,
+        100284
+      ]
+    },
+    {
+      "slot_idx": 429,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:move_can_pot",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100290,
+        100291,
+        100292,
+        100293,
+        100294
+      ]
+    },
+    {
+      "slot_idx": 430,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:move_pillbottle_pad",
+      "harness": "pi",
+      "seeds": [
+        100300,
+        100301,
+        100302,
+        100303,
+        100304
+      ]
+    },
+    {
+      "slot_idx": 431,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:move_playingcard_away",
+      "harness": "codex",
+      "seeds": [
+        100310,
+        100311,
+        100312,
+        100313,
+        100314
+      ]
+    },
+    {
+      "slot_idx": 432,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:move_stapler_pad",
+      "harness": "kimi_code",
+      "seeds": [
+        100320,
+        100321,
+        100322,
+        100323,
+        100324
+      ]
+    },
+    {
+      "slot_idx": 433,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:open_laptop",
+      "harness": "opencode",
+      "seeds": [
+        100330,
+        100331,
+        100332,
+        100333,
+        100334
+      ]
+    },
+    {
+      "slot_idx": 434,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:open_microwave",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100340,
+        100341,
+        100342,
+        100343,
+        100344
+      ]
+    },
+    {
+      "slot_idx": 435,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:pick_diverse_bottles",
+      "harness": "pi",
+      "seeds": [
+        100350,
+        100351,
+        100352,
+        100353,
+        100354
+      ]
+    },
+    {
+      "slot_idx": 436,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:pick_dual_bottles",
+      "harness": "codex",
+      "seeds": [
+        100360,
+        100361,
+        100362,
+        100363,
+        100364
+      ]
+    },
+    {
+      "slot_idx": 437,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_a2b_left",
+      "harness": "kimi_code",
+      "seeds": [
+        100370,
+        100371,
+        100372,
+        100373,
+        100374
+      ]
+    },
+    {
+      "slot_idx": 438,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_a2b_right",
+      "harness": "opencode",
+      "seeds": [
+        100380,
+        100381,
+        100382,
+        100383,
+        100384
+      ]
+    },
+    {
+      "slot_idx": 439,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_bread_basket",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100390,
+        100391,
+        100392,
+        100393,
+        100394
+      ]
+    },
+    {
+      "slot_idx": 440,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_bread_skillet",
+      "harness": "pi",
+      "seeds": [
+        100400,
+        100401,
+        100402,
+        100403,
+        100404
+      ]
+    },
+    {
+      "slot_idx": 441,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_burger_fries",
+      "harness": "codex",
+      "seeds": [
+        100410,
+        100411,
+        100412,
+        100413,
+        100414
+      ]
+    },
+    {
+      "slot_idx": 442,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_can_basket",
+      "harness": "kimi_code",
+      "seeds": [
+        100420,
+        100421,
+        100422,
+        100423,
+        100424
+      ]
+    },
+    {
+      "slot_idx": 443,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_cans_plasticbox",
+      "harness": "opencode",
+      "seeds": [
+        100430,
+        100431,
+        100432,
+        100433,
+        100434
+      ]
+    },
+    {
+      "slot_idx": 444,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_container_plate",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100440,
+        100441,
+        100442,
+        100443,
+        100444
+      ]
+    },
+    {
+      "slot_idx": 445,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_dual_shoes",
+      "harness": "pi",
+      "seeds": [
+        100450,
+        100451,
+        100452,
+        100453,
+        100454
+      ]
+    },
+    {
+      "slot_idx": 446,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_empty_cup",
+      "harness": "codex",
+      "seeds": [
+        100460,
+        100461,
+        100462,
+        100463,
+        100464
+      ]
+    },
+    {
+      "slot_idx": 447,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_fan",
+      "harness": "kimi_code",
+      "seeds": [
+        100470,
+        100471,
+        100472,
+        100473,
+        100474
+      ]
+    },
+    {
+      "slot_idx": 448,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_mouse_pad",
+      "harness": "opencode",
+      "seeds": [
+        100480,
+        100481,
+        100482,
+        100483,
+        100484
+      ]
+    },
+    {
+      "slot_idx": 449,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_object_basket",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100490,
+        100491,
+        100492,
+        100493,
+        100494
+      ]
+    },
+    {
+      "slot_idx": 450,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_object_scale",
+      "harness": "pi",
+      "seeds": [
+        100500,
+        100501,
+        100502,
+        100503,
+        100504
+      ]
+    },
+    {
+      "slot_idx": 451,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_object_stand",
+      "harness": "codex",
+      "seeds": [
+        100510,
+        100511,
+        100512,
+        100513,
+        100514
+      ]
+    },
+    {
+      "slot_idx": 452,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_phone_stand",
+      "harness": "kimi_code",
+      "seeds": [
+        100520,
+        100521,
+        100522,
+        100523,
+        100524
+      ]
+    },
+    {
+      "slot_idx": 453,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:place_shoe",
+      "harness": "opencode",
+      "seeds": [
+        100530,
+        100531,
+        100532,
+        100533,
+        100534
+      ]
+    },
+    {
+      "slot_idx": 454,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:press_stapler",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100540,
+        100541,
+        100542,
+        100543,
+        100544
+      ]
+    },
+    {
+      "slot_idx": 455,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:put_bottles_dustbin",
+      "harness": "pi",
+      "seeds": [
+        100550,
+        100551,
+        100552,
+        100553,
+        100554
+      ]
+    },
+    {
+      "slot_idx": 456,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:put_object_cabinet",
+      "harness": "codex",
+      "seeds": [
+        100560,
+        100561,
+        100562,
+        100563,
+        100564
+      ]
+    },
+    {
+      "slot_idx": 457,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:rotate_qrcode",
+      "harness": "kimi_code",
+      "seeds": [
+        100570,
+        100571,
+        100572,
+        100573,
+        100574
+      ]
+    },
+    {
+      "slot_idx": 458,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:scan_object",
+      "harness": "opencode",
+      "seeds": [
+        100580,
+        100581,
+        100582,
+        100583,
+        100584
+      ]
+    },
+    {
+      "slot_idx": 459,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:shake_bottle",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100590,
+        100591,
+        100592,
+        100593,
+        100594
+      ]
+    },
+    {
+      "slot_idx": 460,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:shake_bottle_horizontally",
+      "harness": "pi",
+      "seeds": [
+        100600,
+        100601,
+        100602,
+        100603,
+        100604
+      ]
+    },
+    {
+      "slot_idx": 461,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:stack_blocks_three",
+      "harness": "codex",
+      "seeds": [
+        100610,
+        100611,
+        100612,
+        100613,
+        100614
+      ]
+    },
+    {
+      "slot_idx": 462,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:stack_blocks_two",
+      "harness": "kimi_code",
+      "seeds": [
+        100620,
+        100621,
+        100622,
+        100623,
+        100624
+      ]
+    },
+    {
+      "slot_idx": 463,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:stack_bowls_three",
+      "harness": "opencode",
+      "seeds": [
+        100630,
+        100631,
+        100632,
+        100633,
+        100634
+      ]
+    },
+    {
+      "slot_idx": 464,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:stack_bowls_two",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100640,
+        100641,
+        100642,
+        100643,
+        100644
+      ]
+    },
+    {
+      "slot_idx": 465,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:stamp_seal",
+      "harness": "pi",
+      "seeds": [
+        100650,
+        100651,
+        100652,
+        100653,
+        100654
+      ]
+    },
+    {
+      "slot_idx": 466,
+      "suite_tag": "robotwin",
+      "variant": "robotwin:turn_switch",
+      "harness": "codex",
+      "seeds": [
+        100660,
+        100661,
+        100662,
+        100663,
+        100664
+      ]
+    },
+    {
+      "slot_idx": 467,
+      "suite_tag": "robosuite",
+      "variant": "robosuite:Lift",
+      "harness": "kimi_code",
+      "seeds": [
+        100670,
+        100671,
+        100672,
+        100673,
+        100674
+      ]
+    },
+    {
+      "slot_idx": 468,
+      "suite_tag": "robosuite",
+      "variant": "robosuite:Stack",
+      "harness": "opencode",
+      "seeds": [
+        100680,
+        100681,
+        100682,
+        100683,
+        100684
+      ]
+    },
+    {
+      "slot_idx": 469,
+      "suite_tag": "robosuite",
+      "variant": "robosuite:Door",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100690,
+        100691,
+        100692,
+        100693,
+        100694
+      ]
+    },
+    {
+      "slot_idx": 470,
+      "suite_tag": "robosuite",
+      "variant": "robosuite:NutAssemblySquare",
+      "harness": "pi",
+      "seeds": [
+        100700,
+        100701,
+        100702,
+        100703,
+        100704
+      ]
+    },
+    {
+      "slot_idx": 471,
+      "suite_tag": "robosuite",
+      "variant": "robosuite:NutAssemblyRound",
+      "harness": "codex",
+      "seeds": [
+        100710,
+        100711,
+        100712,
+        100713,
+        100714
+      ]
+    },
+    {
+      "slot_idx": 472,
+      "suite_tag": "robosuite",
+      "variant": "robosuite:ToolHang",
+      "harness": "kimi_code",
+      "seeds": [
+        100720,
+        100721,
+        100722,
+        100723,
+        100724
+      ]
+    },
+    {
+      "slot_idx": 473,
+      "suite_tag": "robosuite",
+      "variant": "robosuite:PickPlaceCan",
+      "harness": "opencode",
+      "seeds": [
+        100730,
+        100731,
+        100732,
+        100733,
+        100734
+      ]
+    },
+    {
+      "slot_idx": 474,
+      "suite_tag": "robosuite",
+      "variant": "robosuite:PickPlaceBread",
+      "harness": "deepseek_harness",
+      "seeds": [
+        100740,
+        100741,
+        100742,
+        100743,
+        100744
+      ]
+    },
+    {
+      "slot_idx": 475,
+      "suite_tag": "robosuite",
+      "variant": "robosuite:PickPlaceCereal",
+      "harness": "pi",
+      "seeds": [
+        100750,
+        100751,
+        100752,
+        100753,
+        100754
+      ]
+    },
+    {
+      "slot_idx": 476,
+      "suite_tag": "robosuite",
+      "variant": "robosuite:PickPlaceMilk",
+      "harness": "codex",
+      "seeds": [
+        100760,
+        100761,
+        100762,
+        100763,
+        100764
+      ]
+    },
+    {
+      "slot_idx": 477,
+      "suite_tag": "robosuite",
+      "variant": "robosuite:PickPlaceSingle",
+      "harness": "kimi_code",
+      "seeds": [
+        100770,
+        100771,
+        100772,
+        100773,
+        100774
+      ]
+    }
+  ]
+}

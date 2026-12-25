@@ -1,0 +1,24 @@
+{
+  "model": "robotiq_2f85",
+  "mode": "continuous",
+  "kinematic_model": "parallelogram_linkage",
+  "width_range_m": [0.0, 0.085],
+  "linkage_crank_length_m": 0.05715,
+  "linkage_open_lateral_m": 0.0425,
+  "closing_axis_in_grip_site": [0.707107, -0.707107, 0.0],
+  "approach_axis_in_grip_site": [0.0, 0.0, 1.0],
+  "eef_to_pad_center_offset_eef_m": [-0.0056, -0.0065, 0.0846],
+  "eef_to_distal_tip_z_m": 0.1036,
+  "finger_pad_center_in_grip_site_at_open_m": [
+    [-0.039046, 0.026946, 0.0846],
+    [0.027846, -0.039946, 0.0846]
+  ],
+  "finger_pad_half_extents_in_grip_site_m": [0.0106, 0.0106, 0.019],
+  "finger_tip_overhang_past_grip_site_z_m": 0.1036,
+  "palm_box_in_grip_site_m": {
+    "center": [-0.015, -0.015, -0.019],
+    "half_extents": [0.075, 0.075, 0.084]
+  },
+  "default_downward_quat_wxyz": [0.0, -0.92388, -0.382683, 0.0],
+  "yaw90_downward_quat_wxyz": [0.0, -0.382683, -0.92388, 0.0]
+}
