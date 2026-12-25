@@ -14,9 +14,9 @@
   <a href="#main-results">Results</a> •
   <a href="#real-world-zero-shot-transfer">Real-World Transfer</a> •
   <a href="#installation">Installation</a> •
-  <a href="#standardized-evaluation">Evaluation</a> •
-  <a href="#real-robot-evaluation-eta_runtimereal">Real-Robot Stack</a> •
-  <a href="#core-rlvr-training-algorithm-eta_rlrl">RLVR Core</a> •
+  <a href="#evaluation">Evaluation</a> •
+  <a href="#real-robot-stack">Real-Robot Stack</a> •
+  <a href="#rlvr-core">RLVR Core</a> •
   <a href="#citation">Citation</a>
 </p>
 
@@ -133,96 +133,52 @@ Beyond quantitative tasks, η₀-RL solves open-ended real-world manipulation an
 
 ```text
 OpenETA-RL/
-├── assets/                # Paper figures and visual assets
-├── eta_runtime/
-│   ├── control_v1/        # Simulation environments (LIBERO, LIBERO-Pro, LIBERO-Pro2, RoboSuite,
-│   │                      # RoboCasa, RoboTwin 2.0, and VLABench), Clean MCP server,
-│   │                      # cuRobo bridge, deterministic verifiers, and opt-in robot_sdk/
-│   ├── real/              # Real-robot runtime (1 kHz Franka FR3 NUC daemon + PC2 MCP/ZED/pi runner)
-│   ├── landlock.py        # Kernel Landlock LSM + setpriv UID isolation & robot_sdk staging
-│   └── mcp/               # Minimal MCP result & feedback helpers
-├── eta_rl/
-│   ├── harnesses/         # Wiring for 5 open-source coding harnesses (pi, codex, kimi_code,
-│   │                      # opencode, deepseek_harness) + pi-cached-compaction extension
-│   ├── isolation/         # Sanitized child environment & MuJoCo GL resolution
-│   ├── contracts/         # Benchmark catalog, episode summary, stats, and atomic filesystem helpers
-│   ├── eval/              # Standardized Clean MCP evaluation planner, local OpenAI-compatible runner & scorer
-│   └── rl/                # Core RLVR training algorithm (PEAR Top-K, TIS, GRPO / mean-only centering,
-│                          # episode_token_mean, Signed Rebalance, sparse top-K packing, chunked LM-head FSDP2)
-├── datasets/control_v1/   # Frozen evaluation manifests (fullbench438.json, ood72.json)
-├── configs/               # FR3 + Robotiq 2F-85 geometry and PC2 camera example configs
-├── scripts/
-│   ├── eval_control_v1.py # Standardized evaluation CLI (plan / preflight / run / score)
-│   ├── run_real_pi.py     # Real-robot FR3 + pi evaluation runner
-│   ├── start_nuc_server.sh# 1 kHz Franka FR3 NUC control daemon launcher
-│   ├── hil_verify.py      # 4-step real-robot hardware-in-the-loop verification
-│   └── hw_audit.py        # Real-robot controller & 3-camera projection audit
-└── tests/                 # Offline unit tests (real-robot stack, Clean MCP/eval, RLVR core)
+├── eta_runtime/   # Sim envs (LIBERO/Pro, RoboSuite, RoboCasa, RoboTwin 2.0, VLABench), Clean MCP, cuRobo, Landlock, 1 kHz real FR3 stack
+├── eta_rl/        # 5 coding harnesses (pi, codex, kimi_code, opencode, deepseek_harness), Clean MCP eval runner, and RLVR core
+├── datasets/      # Frozen evaluation manifests (fullbench438.json, ood72.json)
+├── configs/       # Franka FR3 + Robotiq 2F-85 geometry & PC2 camera configs
+├── scripts/       # eval_control_v1.py, run_real_pi.py, start_nuc_server.sh, hil_verify.py, hw_audit.py
+└── tests/         # Offline unit tests
 ```
 
 ---
 
 ## Installation
 
-```bash
-# Evaluation & simulation runtime
-pip install -e ".[eval,sim]"
-
-# RLVR training algorithm core (PyTorch + FSDP2 + safetensors)
-pip install -e ".[train]"
-
-# Real-robot NUC (1 kHz Franka FR3 + Robotiq 2F-85 daemon — minimal dependencies)
-pip install -e ".[real-nuc]"
-
-# Real-robot PC2 (MCP server, ZED cameras, pi runner)
-pip install -e ".[real-pc2]"
-```
-
-Run offline unit tests (with `pip install -e ".[dev]"`):
+We recommend using [uv](https://docs.astral.sh/uv/) to manage the Python environment:
 
 ```bash
-pytest
+uv venv --python 3.10
+source .venv/bin/activate
+
+# Install the extras you need:
+uv pip install -e ".[eval,sim]"   # Evaluation & simulation runtime
+uv pip install -e ".[train]"      # RLVR training core (PyTorch + FSDP2 + safetensors)
+uv pip install -e ".[real-nuc]"   # Real-robot NUC (1 kHz FR3 + Robotiq 2F-85 daemon)
+uv pip install -e ".[real-pc2]"   # Real-robot PC2 (MCP server, ZED cameras, pi runner)
+
+# Optional: offline unit tests
+uv pip install -e ".[dev]" && uv run pytest
 ```
 
 ---
 
-## Standardized Evaluation
+## Evaluation
 
-OpenETA-RL evaluates any OpenAI-compatible multimodal endpoint (**vLLM**, **SGLang**, etc.) using the **Clean MCP** interface across 5 open-source coding harnesses (`pi`, `codex`, `kimi_code`, `opencode`, `deepseek_harness`).
-
-### Preflight & Plan Generation (CPU-only)
+Evaluate any OpenAI-compatible multimodal endpoint (`vLLM`, `SGLang`, etc.) across the 5 coding harnesses (`pi`, `codex`, `kimi_code`, `opencode`, `deepseek_harness`):
 
 ```bash
-# Verify manifests and installed open harnesses in PATH
-python scripts/eval_control_v1.py preflight
+# 1. Verify manifests & installed harnesses
+uv run python scripts/eval_control_v1.py preflight
 
-# Compile a deterministic evaluation plan for Full-Bench 438t or OOD-72
-python scripts/eval_control_v1.py plan \
-  --suite fullbench438 \
-  --preset default \
-  --out /tmp/plan_fullbench438.json
-```
+# 2. Run on OOD-72 or Full-Bench 438t (presets: default | no_criteria | raw_prompt | curobo_lib)
+uv run python scripts/eval_control_v1.py run \
+  --suite ood72 --preset default \
+  --base-url http://127.0.0.1:8000/v1 --model Qwen3.8-27B \
+  --max-concurrency 4 --output-dir /tmp/eval_ood72
 
-Available presets:
-- `default`: Clean MCP, cuRobo MCP planner, clarified task instructions, read-only public criteria (*Audited + Criteria*).
-- `no_criteria`: Same as `default` with `task_checker.py` and `success_criteria.json` unlinked from the workspace (*Audited Prompt*).
-- `raw_prompt`: Unmodified upstream benchmark instructions with criteria unlinked (*Raw Prompt*).
-- `curobo_lib`: Same as `default` using the cuRobo Python library interface instead of MCP tools.
-
-### Run & Score Locally Against Any OpenAI-Compatible Server
-
-```bash
-# Run planned groups against a local vLLM / SGLang / OpenAI-compatible server
-python scripts/eval_control_v1.py run \
-  --suite ood72 \
-  --preset default \
-  --base-url http://127.0.0.1:8000/v1 \
-  --model Qwen3.8-27B \
-  --max-concurrency 4 \
-  --output-dir /tmp/eval_ood72
-
-# Score finalized group statistics
-python scripts/eval_control_v1.py score \
+# 3. Score results
+uv run python scripts/eval_control_v1.py score \
   --eval-dir /tmp/eval_ood72 \
   --plan /tmp/eval_ood72/bus/eval_plan.json \
   --out-md /tmp/eval_ood72/report.md
@@ -230,55 +186,39 @@ python scripts/eval_control_v1.py score \
 
 ---
 
-## Real-Robot Evaluation (`eta_runtime/real`)
+## Real-Robot Stack
 
-The real-robot stack mirrors the simulation **Clean MCP + `robot_sdk/`** contract on a physical **Franka Research 3 (FR3)** + **Robotiq 2F-85** gripper + **3× ZED RGB-D cameras** split across two machines:
+Mirrors the simulation Clean MCP + `robot_sdk/` contract on a physical **Franka Research 3** + **Robotiq 2F-85** + **3× ZED RGB-D** setup (see [eta_runtime/real/README.md](eta_runtime/real/README.md) for wire protocol, safety limits, and controller modes):
 
-1. **NUC (Real-Time Control Daemon, 1 kHz `franky` on dedicated robot Ethernet link)**:
-   ```bash
-   FR3_HOST=172.16.0.3 \
-   BIND_HOST=172.16.0.2 \
-   GRIPPER_PORT=/dev/ttyUSB0 \
-   bash scripts/start_nuc_server.sh
-   ```
-2. **Hardware-in-the-Loop Verification (PC2)**:
-   ```bash
-   cp configs/pc2.example.json configs/pc2.json  # fill in your camera serials & extrinsics
-   python scripts/hil_verify.py --host 172.16.0.2 --pc2-config configs/pc2.json --step 1
-   python scripts/hil_verify.py --host 172.16.0.2 --step 2
-   python scripts/hil_verify.py --host 172.16.0.2 --step 3
-   python scripts/hil_verify.py --host 172.16.0.2 --step 4
-   ```
-3. **Run Real-Robot Evaluation with `pi`**:
-   ```bash
-   ETA_LLM_API_KEY=<your-api-key> python scripts/run_real_pi.py \
-     --output runs/demo-01 \
-     --nuc-host 172.16.0.2 \
-     --pc2-config configs/pc2.json \
-     --base-url https://<your-openai-compatible-endpoint>/v1 \
-     --model <your-model-name> \
-     --task "Pick up the red block and place it into the basket."
-   ```
+```bash
+# 1. NUC: launch 1 kHz real-time control daemon
+FR3_HOST=172.16.0.3 BIND_HOST=172.16.0.2 GRIPPER_PORT=/dev/ttyUSB0 bash scripts/start_nuc_server.sh
 
-See [eta_runtime/real/README.md](eta_runtime/real/README.md) for the full wire protocol, safety envelopes, and controller modes (`joint_traj`, `cartesian_impedance`, `hybrid_force`, and sandboxed `custom`).
+# 2. PC2: fill configs/pc2.json and verify hardware-in-the-loop (steps 1–4)
+cp configs/pc2.example.json configs/pc2.json
+uv run python scripts/hil_verify.py --host 172.16.0.2 --pc2-config configs/pc2.json --step 1
+
+# 3. PC2: run a physical task with pi
+ETA_LLM_API_KEY=<api-key> uv run python scripts/run_real_pi.py \
+  --output runs/demo-01 --nuc-host 172.16.0.2 --pc2-config configs/pc2.json \
+  --base-url https://<endpoint>/v1 --model <model> \
+  --task "Pick up the red block and place it into the basket."
+```
 
 ---
 
-## Core RLVR Training Algorithm (`eta_rl/rl/`)
+## RLVR Core
 
-The `eta_rl/rl/` package exposes the compute-agnostic core of our RLVR training algorithm in pure PyTorch + FSDP2, cleanly separated from cluster orchestration:
+`eta_rl/rl/` provides the compute-agnostic RLVR training core in pure PyTorch + FSDP2:
 
-- **`eta_rl/rl/pear_loss.py`**:
-  - **PEAR Top-K Score Centering** (`K=32`) with exact tail-mass absorption (`log(1 - sum_K p_i)`).
-  - **Token-level Truncated Importance Sampling (TIS)** (`C=2.0`, bypass-REINFORCE, `KL=0`).
-  - **Episode-level GRPO advantages** defaulting to **mean-only group centering** without std division (`norm_adv_by_std_in_grpo=False`, avoiding extreme-group `1/std` gradient spikes; multi-chain compaction aware).
-  - **Equal-episode loss aggregation** defaulting to `loss_agg_mode="episode_token_mean"` (weighting each valid episode equally by `1 / T_e`, alongside `"token_mean"`).
-  - **Mass-conserving Signed Rebalance** (`kappa=1.5`) with pure-PyTorch solver fallback.
-- **`eta_rl/rl/length_reg.py`**: Pass-only, effort-conditioned (`low` / `medium` / `xhigh`), channel-weighted (`(1, 1, 5)` over `<think>`, tool calls, and text/handoff) length regularization gated on `>= 2` group passes and anchored at the online group passing median `L_q`.
-- **`eta_rl/rl/batching.py`**: Sparse top-K trajectory unpacking, VLM multimodal collation, and token-balanced microbatch partitioning.
-- **`eta_rl/rl/train_step.py`**: Standard FSDP2 / HuggingFace training step (`build_verl_train_step_fn`, `install_chunked_lm_head`) with loss-only chunked fused LM-head backward to avoid materializing `[B, T, V]` logits.
-- **`eta_rl/rl/trajectory_records.py`**: Compact sparse top-K `safetensors` serialization & group outcome classification.
-- **`eta_rl/rl/reward.py`**: Deterministic verifier verdict-to-reward conversion with strict separation of environment/harness failures (`is_infra`) from `0.0` policy failures.
+| Module | Description |
+| :--- | :--- |
+| `pear_loss.py` | PEAR Top-K score centering (`K=32`), token-level TIS (`C=2.0`), mean-only GRPO centering, `episode_token_mean` aggregation, and mass-conserving Signed Rebalance (`kappa=1.5`). |
+| `length_reg.py` | Pass-only, effort-conditioned, channel-weighted length regularization anchored at the online passing median. |
+| `batching.py` | Sparse top-K trajectory unpacking, VLM multimodal collation, and token-balanced microbatching. |
+| `train_step.py` | FSDP2 / HuggingFace training step with chunked fused LM-head backward. |
+| `trajectory_records.py` | Sparse top-K `safetensors` serialization and group outcome classification. |
+| `reward.py` | Deterministic verifier reward mapping keeping environment/harness faults (`is_infra`) separate from `0.0` failures. |
 
 ---
 
