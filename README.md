@@ -3,7 +3,7 @@
 # η₀-RL (OpenETA-RL): Towards General Embodied Intelligence
 
 <p>
-  <a href="https://openmoss.ai/"><img src="https://img.shields.io/badge/Project%20Page-openmoss.ai-487AB0?style=flat-square" alt="Project Page"></a>
+  <a href="https://openmoss.ai/OpenETA-RL/"><img src="https://img.shields.io/badge/Project%20Page-openmoss.ai%2FOpenETA--RL-487AB0?style=flat-square" alt="Project Page"></a>
   <a href="https://arxiv.org/abs/2608.03924"><img src="https://img.shields.io/badge/Prior%20Work%20(OpenETA)-arXiv%3A2608.03924-B31B1B?style=flat-square" alt="OpenETA arXiv"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-2E7D32?style=flat-square" alt="Apache 2.0 License"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square" alt="Python 3.10+">
