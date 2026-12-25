@@ -10,6 +10,7 @@
 </p>
 
 <p>
+  <a href="#demo-video">Video</a> •
   <a href="#method-overview">Method</a> •
   <a href="#main-results">Results</a> •
   <a href="#real-world-zero-shot-transfer">Real-World Transfer</a> •
@@ -23,6 +24,12 @@
 <img src="assets/fig1_overview.png" alt="η₀-RL Overview: A general Robot-Use Agent trained purely in simulation" width="100%">
 
 </div>
+
+---
+
+## Demo Video
+
+https://github.com/user-attachments/assets/fdc116ea-d8f8-4da2-8d54-84f30caa7820
 
 ---
 
