@@ -246,7 +246,7 @@
       {
         id: 'mascot',
         tab: 'Mascot Sketch',
-        title: 'Reference-Image Whiteboard Sketching (<span class="eta-sym">η<sub>0</sub></span>-RL Mascot)',
+        title: 'Reference-Image Whiteboard Sketching (<span class="eta-sym">η<sub>0</sub><span class="eta-dash">-</span>RL</span> Mascot)',
         meta: 'Franka FR3 · 4× · 3-View · Zero-Shot',
         desc: 'Given a digital line-art mascot image, the simulation-trained policy decomposes contours and text strokes into closed-loop Cartesian marker trajectories on a physical whiteboard in one pass.',
         video: 'static/videos/reel/mascot.mp4',
@@ -283,7 +283,7 @@
         id: 'plates',
         tab: 'Stack Plates',
         title: 'Three-Plate Nesting (100% vs. 0% Qwen Base)',
-        meta: 'Franka FR3 · 100% · Pauses Trimmed',
+        meta: 'Franka FR3 · 10× · Pauses Trimmed',
         desc: 'Computes accurate plate centers and heights in Python from calibrated depth maps to nest blue, pink, and gray shallow circular plates cleanly—where Qwen Base scores 0% due to gross geometric bugs.',
         video: 'static/videos/reel/plates.mp4',
         poster: 'static/images/reel/plates.jpg',
@@ -292,7 +292,7 @@
         id: 'slot',
         tab: 'Slot Insertion',
         title: 'Shape-Matching Tight Slot Insertion (60% vs. 0% Base)',
-        meta: 'Franka FR3 · 60% · Pauses Trimmed',
+        meta: 'Franka FR3 · 10× · Pauses Trimmed',
         desc: 'Inspects cross-section geometry across three synchronized cameras, aligns the grasped block with the matching cutout on the shape-sorting board, and inserts it under tight clearance.',
         video: 'static/videos/reel/slot.mp4',
         poster: 'static/images/reel/slot.jpg',
@@ -301,7 +301,7 @@
         id: 'cleanup',
         tab: 'Clean Table',
         title: 'Multi-Object Basket Cleanup (100% vs. 40% Base)',
-        meta: 'Franka FR3 · 100% · Pauses Trimmed',
+        meta: 'Franka FR3 · 8× · Pauses Trimmed',
         desc: 'Sequentially localizes and clears three scattered tabletop objects into the woven basket with 100% reliability across 10 consecutive zero-shot evaluation trials.',
         video: 'static/videos/reel/cleanup.mp4',
         poster: 'static/images/reel/cleanup.jpg',
@@ -321,7 +321,7 @@
         id: 'piper_hanoi',
         tab: 'Tower of Hanoi (2 Rings)',
         title: 'Two-Ring Tower of Hanoi (~4 mm Clearance · 20% vs. 0% Base)',
-        meta: 'Dual-Arm PiPER · Full 3-Move · Pauses Trimmed',
+        meta: 'Dual-Arm PiPER · 1.65× · Full 3-Move · Pauses Trimmed',
         desc: 'Plans all three legal Hanoi moves on its own and threads the blue and red rings onto upright posts with only ~4 mm radial clearance on each side using calibrated overhead and wrist RGB-D views.',
         video: 'static/videos/reel/piper_hanoi.mp4',
         poster: 'static/images/reel/piper_hanoi.jpg',
@@ -848,7 +848,7 @@
       mbReadout.innerHTML = `Mean across ${items.length} suites: <strong>${meanOurs.toFixed(1)}%</strong> (+${meanMargin.toFixed(1)} pp avg margin)`;
     } else {
       if (mbReadout) {
-      mbReadout.innerHTML = `Mean <span class="eta-sym">η<sub>0</sub></span>-RL across ${items.length} suites: <strong>${meanOurs.toFixed(1)}%</strong>`;
+      mbReadout.innerHTML = `Mean <span class="eta-sym">η<sub>0</sub><span class="eta-dash">-</span>RL</span> across ${items.length} suites: <strong>${meanOurs.toFixed(1)}%</strong>`;
     }
     }
   }
@@ -985,7 +985,7 @@
           crosshairLbl.textContent = isDelta ? `${val >= 0 ? '+' : '−'}${Math.abs(val).toFixed(1)}` : `${raw.toFixed(1)}%`;
           crosshair.classList.add('is-on');
         }
-        updateMbReadout(`${bObj.name} · ${sObj.isOurs ? '<span class="eta-sym">η<sub>0</sub></span>-RL (Ours)' : sObj.label}: <strong>${raw.toFixed(1)}%</strong> (${!sObj.isOurs ? '<span class="eta-sym">η<sub>0</sub></span>-RL leads by +' + (bObj.ours - raw).toFixed(1) + ' pp' : '+' + (bObj.ours - bObj.base).toFixed(1) + ' pp vs Base'})`);
+        updateMbReadout(`${bObj.name} · ${sObj.isOurs ? '<span class="eta-sym">η<sub>0</sub><span class="eta-dash">-</span>RL</span> (Ours)' : sObj.label}: <strong>${raw.toFixed(1)}%</strong> (${!sObj.isOurs ? '<span class="eta-sym">η<sub>0</sub><span class="eta-dash">-</span>RL</span> leads by +' + (bObj.ours - raw).toFixed(1) + ' pp' : '+' + (bObj.ours - bObj.base).toFixed(1) + ' pp vs Base'})`);
       });
       col.addEventListener('mouseleave', () => {
         setMbSpotlight(null, null);
@@ -1517,7 +1517,7 @@
       svg += `<circle class="slope-end" cx="${x2}" cy="${yb.toFixed(1)}" r="${m.bold ? 5.2 : 4.2}" fill="${m.color}" stroke="#fbfaf6" stroke-width="1.6" data-tip-title="${m.name}" data-tip-body="LIBERO: ${m.a}% → LIBERO-Pro: ${m.b}% (${m.delta})"/>`;
       svg += `<text x="${x1 - 14}" y="${(ya + 4).toFixed(1)}" text-anchor="end" fill="${m.bold ? '#2a5f34' : '#6b6b62'}" font-family="JetBrains Mono, monospace" font-size="${m.bold ? 13 : 12}" font-weight="${m.bold ? 700 : 500}">${m.a.toFixed(1)}%</text>`;
       const labelSvg = m.bold
-        ? `<tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" font-style="italic" font-weight="600">η</tspan><tspan dy="2.5" font-size="9">0</tspan><tspan dy="-2.5" font-family="DM Sans, sans-serif" font-weight="700">-RL (Ours)</tspan>`
+        ? `<tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" font-style="italic" font-weight="600">η</tspan><tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" font-style="normal" font-weight="600" dy="2.4" font-size="9">0</tspan><tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" font-style="normal" font-weight="400" fill-opacity="0.56" dy="-2.4" dx="0.5">-</tspan><tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" font-style="italic" font-weight="600" dx="0.5">RL</tspan><tspan font-family="DM Sans, sans-serif" font-weight="700" dx="3">(Ours)</tspan>`
         : m.name.startsWith('π')
           ? `<tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" font-style="italic" font-weight="500">π</tspan><tspan dy="2.5" font-size="9">0.5</tspan><tspan dy="-2.5" font-family="DM Sans, sans-serif" font-weight="500"> (Specialist VLA)</tspan>`
           : `<tspan font-family="DM Sans, sans-serif" font-weight="500">${m.name}</tspan>`;
