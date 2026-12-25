@@ -502,122 +502,56 @@
   }
 
   /* ------------------------------------------------------------------------
-     7. Interactive Closed-Loop RLVR & Control-Depth Inspector (.wf-panel)
+     7. Interactive Control Stack Explorer (.wf-panel)
      ------------------------------------------------------------------------ */
-  const WF_MODES = {
-    loop: {
-      steps: [
-        {
-          label: 'Step 01 · Multimodal Coding Policy',
-          title: 'Qwen3.8-27B Across Five Coding Harnesses',
-          desc: 'Trained uniformly across five open-source coding harnesses (pi, kimi_code, codex, opencode, deepseek_harness) without altering core harness logic. Uses native bash/read/write/edit tools and Python robotics libraries over four thin MCP boundary calls.',
-          specs: [
-            ['Base model', 'Qwen3.8-27B (0 demos)'],
-            ['Cross-harness parity', '<2.5 pp spread over 510K rollouts'],
-            ['Reasoning effort mix', 'low (25%) · medium (50%) · xhigh (25%)'],
-            ['Interface randomization', 'MCP schema variants + cuRobo toggle'],
-          ],
-        },
-        {
-          label: 'Step 02 · Kernel Sandbox',
-          title: 'Denylist-Only Transparency & robot_sdk',
-          desc: 'A Linux Landlock LSM + per-episode UID sandbox blocks only simulator internals, scene ground truth, and evaluator state while mounting URDF/MJCF geometry, joint/torque limits, host controller math, and 100 Hz telemetry read-only in workspace files.',
-          specs: [
-            ['Workspace assets', 'robot/ (URDF, limits) · robot_sdk/'],
-            ['Sensor storage', 'obs/ (RGB-D PNG/.npy, 100 Hz .npz)'],
-            ['Motion planning', 'Opt-in cuRobo (Python lib / MCP)'],
-            ['Impact', 'Resolved Step 280–312 decoding collapse'],
-          ],
-        },
-        {
-          label: 'Step 03 · Offline Verifier',
-          title: 'Binary Completion & Physical Safety Vetoes',
-          desc: 'On submit(), an isolated verifier outputs binary task completion v_e ∈ {0,1} incorporating physical force vetoes, paired with an effort-conditioned pass-only length penalty gated on |P_g| ≥ 2 passing rollouts.',
-          specs: [
-            ['Force vetoes', '125 N transient · 115–150 N Franka'],
-            ['Channel weighting', '1 : 1 : 5 (think : tool : content)'],
-            ['Penalty cap', '0.10 (active only when |P_g| ≥ 2)'],
-            ['Audit hook', 'submit() logs completion rationale'],
-          ],
-        },
-        {
-          label: 'Step 04 · Coding-Agent Auditing',
-          title: 'Pre-Admission & Online Environment Auditing',
-          desc: 'Before admitting tasks and throughout RL, coding agents audit rollouts—prioritizing believed-done mismatches where the agent judges the goal met from sensor evidence yet fails verification—to disambiguate prompts, patch physics bugs, and close reward hacks.',
-          specs: [
-            ['Admission screen', '8-seed checkpoint pilot + 5-layer audit'],
-            ['Curriculum expansion', '58 → 186 active training tasks'],
-            ['Prompt ambiguity finding', '85.7% of raw-prompt gaps = missing conventions'],
-            ['Active pass-rate band', '50%–60% via dynamic task reweighting'],
-          ],
-        },
-        {
-          label: 'Step 05 · Async RLVR Trainer',
-          title: 'Drift-Free Off-Policy RLVR (436 Steps)',
-          desc: 'vLLM rollout workers lag the FSDP2 + Ulysses (SP=8) learner by up to 4 optimizer steps. Episode-normalized Dr.GRPO combines top-32 score-centered TIS, turn-level segment rebalancing, and two-group FP32 AdamW.',
-          specs: [
-            ['Batch composition', '64 mixed groups × 8 eps (512 eps/step)'],
-            ['Off-policy correction', 'Top-32 score-centered TIS (C_TIS = 2.0)'],
-            ['Defect rebalancing', 'Sign-aware, mass-conserving (κ = 1.5)'],
-            ['Optimizer stability', 'FP32 AdamW · vocab ε = 5×10⁻⁸'],
-          ],
-        },
+  const WF_STACK_STEPS = [
+    {
+      label: 'Layer 01 · Observation',
+      title: 'Disk-Backed RGB-D & 100 Hz Telemetry',
+      desc: 'Heavy sensor payloads bypass MCP responses and land directly in obs/—including RGB views, float32 depth arrays, camera calibration, and 100 Hz proprioceptive traces for visual inspection or Python geometry.',
+      code: `observe(views=["front", "wrist", "side"],\n        point_queries=[[u1, v1], [u2, v2]])\n# -> obs/call_001/{*_rgb.png, *_depth.npy, cameras.json}`,
+      specs: [
+        ['Default overhead', 'Zero MCP image/array bloat'],
+        ['Telemetry rate', '100 Hz proprioception + 6-axis wrench'],
       ],
     },
-    stack: {
-      steps: [
-        {
-          label: 'Layer 01 · Observation',
-          title: 'Disk-Backed RGB-D & 100 Hz Telemetry',
-          desc: 'Heavy sensor payloads bypass MCP responses and land directly in obs/—including RGB views, float32 depth arrays, camera calibration, and 100 Hz proprioceptive traces for visual inspection or Python geometry.',
-          code: `observe(views=["front", "wrist", "side"],\n        point_queries=[[u1, v1], [u2, v2]])\n# -> obs/call_001/{*_rgb.png, *_depth.npy, cameras.json}`,
-          specs: [
-            ['Default overhead', 'Zero MCP image/array bloat'],
-            ['Telemetry rate', '100 Hz proprioception + 6-axis wrench'],
-          ],
-        },
-        {
-          label: 'Layer 02 · Planning (Opt-In)',
-          title: 'Collision-Free cuRobo & Batched IK',
-          desc: 'Opt-in cuRobo access (randomized between Python library imports and MCP tool calls during RL) supports collision-free motion planning, pre-execution reachability checks, and batched IK over candidate grasps.',
-          code: `plan = curobo.plan_motion(\n         start_q=q_now, goal_pose=grasp_pose)`,
-          specs: [
-            ['Dual-arm RoboTwin 2.0', '99.1% emergent cuRobo adoption'],
-            ['RL regularization', 'Dropout + Python-lib / MCP toggling'],
-          ],
-        },
-        {
-          label: 'Layer 03 · Controller & Trajectory',
-          title: 'Switchable Controllers & Tick-Native Trajectories',
-          desc: 'Episodes initialize in 100 Hz OSC, while allowing online switching to joint_pd, ik_pd, or compliant Z-axis force control and tick-level .npz trajectories with explicit timestamps, gains, and stop conditions.',
-          code: `set_controller(mode="osc", kp_pos=150,\n               compliance_z=True, force_target_z_n=8)\nexecute(trajectory_file="arc.npz",\n        stop_conditions={"max_force_n": 40.0})`,
-          specs: [
-            ['RoboCasa usage', '76.8% controller tuning vs. 13.5% RoboTwin'],
-            ['Available modes', 'osc · ik_pd · joint_pd · compliance_z'],
-          ],
-        },
-        {
-          label: 'Layer 04 · Real-Time Custom Laws',
-          title: 'Hot-Loaded 100 Hz Control Injection',
-          desc: 'Because robot_sdk/ mounts the host control_math.py and controllers.py read-only, the agent can inspect, modify, and hot-load custom compute_action(obs, goal) laws over full Jacobians, mass matrices, and raw wrenches.',
-          code: `def compute_action(obs, goal):\n  J = obs["ee_jacobian"]      # 6×7\n  w = obs["wrench_raw_world"] # 100 Hz\n  return impedance_law(J, obs["M"], w)\nset_controller(mode="custom", code_path=...)`,
-          specs: [
-            ['Execution safety', 'Dry-run validated in isolated Landlock process'],
-            ['Loop frequency', '100 Hz (Franka) / 62.5 Hz (ALOHA)'],
-          ],
-        },
+    {
+      label: 'Layer 02 · Planning (Opt-In)',
+      title: 'Collision-Free cuRobo & Batched IK',
+      desc: 'Opt-in cuRobo access (randomized between Python library imports and MCP tool calls during RL) supports collision-free motion planning, pre-execution reachability checks, and batched IK over candidate grasps.',
+      code: `plan = curobo.plan_motion(\n         start_q=q_now, goal_pose=grasp_pose)`,
+      specs: [
+        ['Dual-arm RoboTwin 2.0', '99.1% emergent cuRobo adoption'],
+        ['RL regularization', 'Dropout + Python-lib / MCP toggling'],
       ],
     },
-  };
+    {
+      label: 'Layer 03 · Controller & Trajectory',
+      title: 'Switchable Controllers & Tick-Native Trajectories',
+      desc: 'Episodes initialize in 100 Hz OSC, while allowing online switching to joint_pd, ik_pd, or compliant Z-axis force control and tick-level .npz trajectories with explicit timestamps, gains, and stop conditions.',
+      code: `set_controller(mode="osc", kp_pos=150,\n               compliance_z=True, force_target_z_n=8)\nexecute(trajectory_file="arc.npz",\n        stop_conditions={"max_force_n": 40.0})`,
+      specs: [
+        ['RoboCasa usage', '76.8% controller tuning vs. 13.5% RoboTwin'],
+        ['Available modes', 'osc · ik_pd · joint_pd · compliance_z'],
+      ],
+    },
+    {
+      label: 'Layer 04 · Real-Time Custom Laws',
+      title: 'Hot-Loaded 100 Hz Control Injection',
+      desc: 'Because robot_sdk/ exposes host control_math.py and controllers.py read-only, the agent can inspect, modify, and hot-load custom compute_action(obs, goal) laws over full Jacobians, mass matrices, and raw wrenches.',
+      code: `def compute_action(obs, goal):\n  J = obs["ee_jacobian"]      # 6×7\n  w = obs["wrench_raw_world"] # 100 Hz\n  return impedance_law(J, obs["M"], w)\nset_controller(mode="custom", code_path=...)`,
+      specs: [
+        ['Execution safety', 'Dry-run validated in isolated process'],
+        ['Loop frequency', '100 Hz (Franka) / 62.5 Hz (ALOHA)'],
+      ],
+    },
+  ];
 
-  let wfMode = 'loop';
   let wfStep = 0;
   let wfPlaying = false;
   let wfTimer = null;
 
-  const wfModeBtns = document.querySelectorAll('[data-wf-mode]');
   const wfPlayBtn = document.getElementById('wf-play-btn');
-  const wfSvgLoop = document.getElementById('wf-svg-loop');
   const wfSvgStack = document.getElementById('wf-svg-stack');
   const wfStepLabel = document.getElementById('wf-step-label');
   const wfTitle = document.getElementById('wf-title');
@@ -626,20 +560,13 @@
   const wfSpecs = document.getElementById('wf-specs');
 
   function renderWorkflow() {
-    const cfg = WF_MODES[wfMode];
-    const st = cfg.steps[wfStep];
-
-    wfModeBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.wfMode === wfMode));
-    wfSvgLoop.style.display = wfMode === 'loop' ? 'block' : 'none';
-    wfSvgStack.style.display = wfMode === 'stack' ? 'block' : 'none';
-
-    const activeSvg = wfMode === 'loop' ? wfSvgLoop : wfSvgStack;
-    activeSvg.querySelectorAll('.wf-node').forEach((n) => {
+    const st = WF_STACK_STEPS[wfStep];
+    wfSvgStack.querySelectorAll('.wf-node').forEach((n) => {
       const idx = Number(n.dataset.wfIdx);
       n.classList.toggle('is-active', idx === wfStep);
       n.classList.toggle('is-done', idx < wfStep);
     });
-    activeSvg.querySelectorAll('.wf-path').forEach((p) => {
+    wfSvgStack.querySelectorAll('.wf-path').forEach((p) => {
       const idx = Number(p.dataset.wfEdge);
       p.classList.toggle('is-active', idx === wfStep);
     });
@@ -666,29 +593,17 @@
     if (wfTimer) clearInterval(wfTimer);
     if (!wfPlaying) return;
     wfTimer = setInterval(() => {
-      const n = WF_MODES[wfMode].steps.length;
-      wfStep = (wfStep + 1) % n;
+      wfStep = (wfStep + 1) % WF_STACK_STEPS.length;
       renderWorkflow();
     }, 5200);
   }
 
-  if (wfSvgLoop && wfSvgStack) {
-    wfModeBtns.forEach((b) => {
-      b.addEventListener('click', () => {
-        wfMode = b.dataset.wfMode;
-        wfStep = 0;
+  if (wfSvgStack) {
+    wfSvgStack.querySelectorAll('.wf-node').forEach((n) => {
+      n.addEventListener('click', () => {
+        wfStep = Number(n.dataset.wfIdx);
         renderWorkflow();
         resetWfTimer();
-      });
-    });
-
-    [wfSvgLoop, wfSvgStack].forEach((svg) => {
-      svg.querySelectorAll('.wf-node').forEach((n) => {
-        n.addEventListener('click', () => {
-          wfStep = Number(n.dataset.wfIdx);
-          renderWorkflow();
-          resetWfTimer();
-        });
       });
     });
 
@@ -1383,12 +1298,12 @@
         data: [[0, 8.8], [40, 33.9], [80, 54.2], [120, 73.0], [180, 78.1], [220, 81.5], [264, 81.3], [294, 81.5], [436, 82.2]],
       },
       {
-        name: 'RoboTwin 2.0 (10-task OOD)',
+        name: 'RoboTwin 2.0 (OOD)',
         short: 'RoboTwin OOD',
         color: '#1565d8',
         width: 2.4,
         dy: 7,
-        note: '10-task pre-expansion RoboTwin 2.0 holdout',
+        note: 'Held-out RoboTwin 2.0 checkpoint-tracking split (10 tasks)',
         data: [[0, 14.4], [120, 25.0], [180, 32.1], [234, 63.7], [244, 60.0], [254, 63.7], [274, 57.5], [284, 56.2], [294, 70.0], [324, 67.5], [352, 75.9], [362, 80.0], [372, 78.7], [436, 81.2]],
       },
       {
@@ -1408,7 +1323,7 @@
         width: 2.3,
         dy: 4,
         note: '10 held-out long-horizon tasks',
-        data: [[0, 1.3], [120, 22.5], [180, 36.2], [234, 47.5], [244, 47.4], [254, 53.8], [274, 56.2], [284, 57.5], [294, 47.5], [324, 56.2], [352, 61.2], [362, 63.8], [372, 65.0], [436, 68.0]],
+        data: [[0, 1.3], [120, 22.5], [180, 36.2], [234, 47.5], [244, 47.4], [254, 53.8], [274, 56.2], [284, 57.5], [294, 47.5], [324, 56.2], [352, 61.2], [362, 63.8], [372, 65.0], [436, 68.1]],
       },
     ],
     { showMilestones: true }

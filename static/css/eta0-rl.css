@@ -2142,16 +2142,20 @@ tr.row-ours .eta-rl sub {
 }
 
 .mb-vbar-chart.is-compact .vbar-grid,
-.mb-vbar-chart.is-compact .vbar-labels {
+.mb-vbar-chart.is-compact .vbar-labels,
+.vbar-chart.is-compact-ab .vbar-grid,
+.vbar-chart.is-compact-ab .vbar-labels {
   gap: 6px;
   min-width: 720px;
 }
 
-.mb-vbar-chart.is-compact .vbar-lbl {
+.mb-vbar-chart.is-compact .vbar-lbl,
+.vbar-chart.is-compact-ab .vbar-lbl {
   font-size: 11.5px;
 }
 
-.mb-vbar-chart.is-compact .vbar-val {
+.mb-vbar-chart.is-compact .vbar-val,
+.vbar-chart.is-compact-ab .vbar-val {
   font-size: 9.8px;
 }
 

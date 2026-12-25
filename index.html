@@ -162,8 +162,8 @@
         <div class="evo-step">
           <span class="evo-marker" aria-hidden="true"></span>
           <p class="evo-date">Dec 2026 · Phase 2 (SFT)</p>
-          <h3>ETA0-27B Open-Weight SFT</h3>
-          <p>Brought OpenETA into an open-weight 27B model via two-stage multi-source SFT and tool-call tuning—reaching 83.25% on LIBERO with real-robot zero-shot transfer.</p>
+          <h3>ETA0-27B SFT</h3>
+          <p>Brought OpenETA into a 27B model via two-stage multi-source SFT and tool-call tuning—reaching 83.25% on LIBERO with real-robot zero-shot transfer.</p>
           <a class="evo-link" href="https://openmoss.ai/OpenETA/" target="_blank" rel="noopener">Visit ETA0-27B Page →</a>
         </div>
         <div class="evo-step is-current">
@@ -463,85 +463,20 @@
         </div>
       </div>
 
-      <!-- Interactive Closed-Loop Pipeline & Control Depth Widget -->
+      <!-- Interactive Control Stack Explorer (Code & API details beyond Fig. 3) -->
       <div class="wf-panel">
         <div class="wf-toolbar">
-          <div class="wf-mode-group" role="tablist" aria-label="Architecture view mode">
-            <button type="button" class="wf-tab is-active" data-wf-mode="loop">Closed-Loop RLVR Pipeline</button>
-            <button type="button" class="wf-tab" data-wf-mode="stack">Opt-In Control Stack Depth</button>
+          <div>
+            <h3 class="panel-title" style="margin:0;">Interactive Control Stack Explorer</h3>
+            <p class="panel-sub" style="margin:2px 0 0;">Click any layer to inspect the MCP and Python interfaces behind Figure 3(a).</p>
           </div>
           <button type="button" class="wf-play-btn" id="wf-play-btn">▶ Auto-Cycle</button>
         </div>
 
         <div class="wf-stage-grid">
           <div class="wf-diagram-col">
-            <!-- SVG Mode 1: RLVR Closed Loop (Figure 3 Architecture) -->
-            <svg class="wf-svg" id="wf-svg-loop" viewBox="0 0 568 286" xmlns="http://www.w3.org/2000/svg" aria-label="Closed-loop RLVR pipeline diagram">
-              <defs>
-                <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#ccc8ba"/>
-                </marker>
-                <marker id="arr-brand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#1565d8"/>
-                </marker>
-              </defs>
-
-              <!-- Edges -->
-              <path class="wf-path" data-wf-edge="0" d="M 134 54 L 208 54" marker-end="url(#arr-brand)"/>
-              <path class="wf-path" data-wf-edge="1" d="M 208 82 L 134 82" marker-end="url(#arr-brand)"/>
-              <path class="wf-path" data-wf-edge="1" d="M 378 68 L 430 68" marker-end="url(#arr-brand)"/>
-              <path class="wf-path" data-wf-edge="2" d="M 494 104 L 494 162 L 404 162" marker-end="url(#arr-brand)"/>
-              <path class="wf-path" data-wf-edge="3" d="M 293 134 L 293 104" marker-end="url(#arr-brand)"/>
-              <path class="wf-path" data-wf-edge="2" d="M 494 104 L 494 234 L 404 234" marker-end="url(#arr-brand)"/>
-              <path class="wf-path" data-wf-edge="4" d="M 184 234 L 70 234 L 70 106" marker-end="url(#arr-brand)"/>
-
-              <!-- Edge labels -->
-              <text x="171" y="46" text-anchor="middle" fill="#6b6b62" font-family="JetBrains Mono, monospace" font-size="9">Code / MCP</text>
-              <text x="171" y="96" text-anchor="middle" fill="#6b6b62" font-family="JetBrains Mono, monospace" font-size="9">RGB-D / FT</text>
-              <text x="404" y="60" text-anchor="middle" fill="#6b6b62" font-family="JetBrains Mono, monospace" font-size="9">Traces</text>
-              <text x="70" y="274" text-anchor="start" fill="#1565d8" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600">Async Weight Sync (lag ≤ 4)</text>
-
-              <!-- Node 0: Policy -->
-              <g class="wf-node" data-wf-idx="0">
-                <rect x="6" y="32" width="128" height="72" rx="7"/>
-                <text class="wf-node-k" x="18" y="52">01 · POLICY</text>
-                <text class="wf-node-t" x="18" y="72"><tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" font-style="italic" font-weight="600">η</tspan><tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" dx="-0.8" dy="2.5" font-size="8.5" font-weight="600">0</tspan><tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" dx="-0.3" dy="-2.5">-</tspan><tspan dx="-0.5">RL Policy</tspan></text>
-                <text class="wf-node-s" x="18" y="89">Qwen3.8-27B · vLLM</text>
-              </g>
-
-              <!-- Node 1: Multi-Harness Sandbox -->
-              <g class="wf-node" data-wf-idx="1">
-                <rect x="208" y="32" width="170" height="72" rx="7"/>
-                <text class="wf-node-k" x="220" y="52">02 · SANDBOX</text>
-                <text class="wf-node-t" x="220" y="72">Multi-Harness Env</text>
-                <text class="wf-node-s" x="220" y="89">5 Harnesses · robot_sdk</text>
-              </g>
-
-              <!-- Node 2: Offline Verifier -->
-              <g class="wf-node" data-wf-idx="2">
-                <rect x="430" y="32" width="130" height="72" rx="7"/>
-                <text class="wf-node-k" x="442" y="52">03 · VERIFIER</text>
-                <text class="wf-node-t" x="442" y="72">Offline Gate</text>
-                <text class="wf-node-s" x="442" y="89">Task + Force Veto</text>
-              </g>
-
-              <!-- Node 3: Coding-Agent Auditing -->
-              <g class="wf-node" data-wf-idx="3">
-                <rect x="184" y="134" width="220" height="54" rx="7" stroke-dasharray="4 3"/>
-                <text class="wf-node-k" x="196" y="153">04 · CODING-AGENT AUDIT</text>
-                <text class="wf-node-t" x="196" y="173">Pre-Admission &amp; Online Fixes</text>
-              </g>
-
-              <!-- Node 4: Async RLVR Trainer -->
-              <g class="wf-node" data-wf-idx="4">
-                <rect x="184" y="206" width="220" height="54" rx="7"/>
-                <text class="wf-node-k" x="196" y="225">05 · ASYNC TRAINER</text>
-                <text class="wf-node-t" x="196" y="245">FSDP2 + Ulysses (SP=8)</text>
-              </g>
-            </svg>
-
-            <!-- SVG Mode 2: Opt-In Control Depth -->
-            <svg class="wf-svg" id="wf-svg-stack" viewBox="0 0 540 278" style="display:none;" xmlns="http://www.w3.org/2000/svg" aria-label="Opt-in control stack depth diagram">
+            <!-- Opt-In Control Stack Depth -->
+            <svg class="wf-svg" id="wf-svg-stack" viewBox="0 0 540 278" xmlns="http://www.w3.org/2000/svg" aria-label="Opt-in control stack depth diagram">
               <path class="wf-path" data-wf-edge="0" d="M 270 64 L 270 80"/>
               <path class="wf-path" data-wf-edge="1" d="M 270 132 L 270 148"/>
               <path class="wf-path" data-wf-edge="2" d="M 270 200 L 270 216"/>
@@ -572,13 +507,13 @@
               </g>
             </svg>
 
-            <p class="wf-hint">Click any stage in the diagram to inspect details.</p>
+            <p class="wf-hint">Click any layer to inspect its interface and runtime specs.</p>
           </div>
 
           <div class="wf-inspector">
             <div>
-              <div class="wf-step-label" id="wf-step-label">Step 01 · Multimodal Coding Policy</div>
-              <h3 id="wf-title">Qwen3.8-27B Across Five Coding Harnesses</h3>
+              <div class="wf-step-label" id="wf-step-label">Layer 01 · Observation</div>
+              <h3 id="wf-title">Disk-Backed RGB-D &amp; 100 Hz Telemetry</h3>
               <p id="wf-desc"></p>
               <pre class="wf-code" id="wf-code" style="display:none;"></pre>
               <dl class="wf-specs" id="wf-specs"></dl>
@@ -607,7 +542,7 @@
                 <td>Fixed action head / motor tokens</td>
                 <td>Robot demonstrations / SFT</td>
                 <td>−43.9 pp drop on LIBERO-Pro (96.9% → 53.0%)</td>
-                <td>Degrades general VLM abilities</td>
+                <td>Specialist action heads; limited general-model reuse</td>
               </tr>
               <tr>
                 <td><strong>Minimalist RUAs</strong><br><span style="color:var(--mute);font-size:12px;">PEAR, Neso-27B</span></td>
@@ -701,7 +636,7 @@
         <div class="panel-head">
           <div>
             <h3 class="panel-title">OOD Generalization &amp; Multi-Harness Scaling (Figure 4)</h3>
-            <p class="panel-sub">Hover over any checkpoint dot to inspect exact success rates across Steps 0 → 436. Evaluation covers 491 tasks total (183 trained, 308 strictly held-out OOD or unseen-simulator = 62.7% OOD).</p>
+            <p class="panel-sub">Hover over any checkpoint dot to inspect exact success rates across Steps 0 → 436. Evaluation covers 438 tasks from training simulators (183 trained, 55 in-suite OOD, 200 LIBERO-Pro) plus 53 zero-shot tasks in two unseen simulators (RoboDojo and VLABench).</p>
           </div>
         </div>
 
@@ -714,14 +649,14 @@
         <div class="tab-pane is-active" data-pane="sc-ood">
           <div class="legend-row">
             <span class="legend-item"><i class="swatch-line" style="background:#3b8047;"></i>LIBERO-Pro (200 OOD)</span>
-            <span class="legend-item"><i class="swatch-line" style="background:#1565d8;"></i>RoboTwin 2.0 (10-task OOD)</span>
+            <span class="legend-item"><i class="swatch-line" style="background:#1565d8;"></i>RoboTwin 2.0 (OOD)</span>
             <span class="legend-item"><i class="swatch-dash" style="border-color:#7c689e;"></i>VLABench (Unseen Sim, Zero-Shot)</span>
             <span class="legend-item"><i class="swatch-line" style="background:#2e8b82;"></i>LIBERO-10 (Long OOD)</span>
           </div>
           <div class="scroll-hint-m">Scroll chart horizontally →</div>
           <div class="svg-chart-wrap" id="chart-ood-scaling"></div>
           <p class="footnote">
-            Every curve in Figure 4(a) evaluates tasks strictly excluded from the RL training pool—including LIBERO-Pro (200), LIBERO-10 (10), the 10-task pre-expansion RoboTwin 2.0 holdout, and zero-shot unseen-simulator VLABench (dashed, 50 tasks), which rises from 24.0% at Base to 76.0% at Step 436.
+            Every curve in Figure 4(a) evaluates tasks excluded from the RL training pool—LIBERO-Pro (200), LIBERO-10 (10), the held-out RoboTwin 2.0 checkpoint-tracking split (10 tasks; full 50-task final evaluation reaches 66.0% overall: 67.1% on 17 OOD vs. 65.5% on 33 trained), and zero-shot unseen-simulator VLABench (dashed, 50 tasks), which rises from 24.0% at Base to 76.0% at Step 436.
           </p>
         </div>
 
@@ -754,7 +689,7 @@
         <p class="sec-eyebrow">05 · Simulation Evaluation</p>
         <h2 class="sec-title">Multi-Simulator Performance &amp; Unseen Transfer</h2>
         <p class="sec-lead">
-          Evaluated across <strong>491 tasks in 8 suites</strong> (5 fixed seeds per task across all five harnesses at <code>medium</code> effort, 250K output-token cap). <strong><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span></strong> outperforms every baseline on both standard suites and unseen simulators, more than doubling the strongest baseline on RoboCasa (60.9% vs. 28.9%) and bimanual RoboTwin 2.0 (66.0% vs. 17.2%), and reaching 76.0% on unseen VLABench (vs. ≤24.0% for all baselines).
+          Evaluated across <strong>438 tasks from our training simulators plus two unseen simulators (RoboDojo and VLABench)</strong> (5 fixed seeds per task across all five harnesses at <code>medium</code> effort, 250K output-token cap). <strong><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span></strong> outperforms every baseline on both standard suites and unseen simulators, more than doubling the strongest baseline on RoboCasa (60.9% vs. 28.9%) and bimanual RoboTwin 2.0 (66.0% vs. 17.2%), and reaching 76.0% on unseen VLABench (vs. ≤24.0% for all baselines).
         </p>
       </div>
 
@@ -901,11 +836,12 @@
         <div class="tab-pane is-active" data-pane="ab-arms">
           <div class="legend-row">
             <span class="legend-item"><i class="swatch" style="background:var(--series-base);"></i>Raw Prompt (68.2% overall)</span>
-            <span class="legend-item"><i class="swatch" style="background:var(--ours-light);"></i>Audited Prompt, verifiers hidden (79.7%, +11.5 pp)</span>
-            <span class="legend-item"><i class="swatch" style="background:var(--ours);"></i>Audited + Criteria (79.3%, −0.5 pp)</span>
+            <span class="legend-item"><i class="swatch" style="background:var(--ours-light);"></i>Audited Prompt, verifiers hidden (79.7%)</span>
+            <span class="legend-item"><i class="swatch" style="background:var(--ours);"></i>Audited + Criteria (79.3%, default)</span>
           </div>
 
-          <div class="vbar-chart">
+          <div class="scroll-hint-m">Scroll chart horizontally →</div>
+          <div class="vbar-chart is-compact-ab">
             <div class="vbar-grid">
               <div class="vbar-hline" style="bottom:0%;"><span>0%</span></div>
               <div class="vbar-hline" style="bottom:25%;"><span>25%</span></div>
@@ -960,6 +896,22 @@
                   <div class="vbar-col is-ours" data-tip-title="RoboDojo Pick-up · Criteria" data-tip-body="69.3%"><span class="vbar-val">69.3</span><div class="vbar-bar is-ours" style="height:69.3%;"></div></div>
                 </div>
               </div>
+
+              <div class="vbar-group">
+                <div class="vbar-bars">
+                  <div class="vbar-col" data-tip-title="RoboDojo Stack Bowls · Raw" data-tip-body="25.3%"><span class="vbar-val">25.3</span><div class="vbar-bar is-base" style="height:25.3%;"></div></div>
+                  <div class="vbar-col" data-tip-title="RoboDojo Stack Bowls · Audited" data-tip-body="26.0%"><span class="vbar-val">26.0</span><div class="vbar-bar is-ours-light" style="height:26.0%;"></div></div>
+                  <div class="vbar-col is-ours" data-tip-title="RoboDojo Stack Bowls · Criteria" data-tip-body="28.7%"><span class="vbar-val">28.7</span><div class="vbar-bar is-ours" style="height:28.7%;"></div></div>
+                </div>
+              </div>
+
+              <div class="vbar-group">
+                <div class="vbar-bars">
+                  <div class="vbar-col" data-tip-title="RoboDojo Solve Equation · Raw" data-tip-body="20.7%"><span class="vbar-val">20.7</span><div class="vbar-bar is-base" style="height:20.7%;"></div></div>
+                  <div class="vbar-col" data-tip-title="RoboDojo Solve Equation · Audited" data-tip-body="20.7%"><span class="vbar-val">20.7</span><div class="vbar-bar is-ours-light" style="height:20.7%;"></div></div>
+                  <div class="vbar-col is-ours" data-tip-title="RoboDojo Solve Equation · Criteria" data-tip-body="21.3%"><span class="vbar-val">21.3</span><div class="vbar-bar is-ours" style="height:21.3%;"></div></div>
+                </div>
+              </div>
             </div>
             <div class="vbar-labels">
               <div class="vbar-lbl">LIBERO-40<small>40 tasks</small></div>
@@ -967,11 +919,13 @@
               <div class="vbar-lbl">LIBERO-Pro<small>200 OOD</small></div>
               <div class="vbar-lbl">RoboCasa<small>47 tasks</small></div>
               <div class="vbar-lbl">RoboTwin<small>50 tasks</small></div>
-              <div class="vbar-lbl">Dojo Pick-up<small>Unseen sim</small></div>
+              <div class="vbar-lbl">Pick-up<small>RoboDojo</small></div>
+              <div class="vbar-lbl">Stack Bowls<small>RoboDojo</small></div>
+              <div class="vbar-lbl">Solve Eq.<small>RoboDojo</small></div>
             </div>
           </div>
           <p class="footnote">
-            <em>Audited Prompt</em> (all verifier files hidden) performs on par with <em>Audited + Criteria</em> (79.7% vs. 79.3%, −0.5 pp), whereas reverting to <em>Raw Prompt</em> drops overall pass rate by 11.5 pp. Auditing 49 prompt-sensitive tasks attributes 85.7% of these gaps to missing physical conventions or thresholds, with 85.0% of failures ending in <em>believed-done</em> submissions.
+            <em>Audited + Criteria</em> (79.3%, default) performs on par with <em>Audited Prompt</em> with all verifier files hidden (79.7%, −0.5 pp before rounding), whereas reverting to <em>Raw Prompt</em> drops overall pass rate by 11.5 pp (68.2%). Auditing 49 prompt-sensitive tasks attributes 85.7% of these gaps to missing physical conventions or thresholds, with 85.0% of failures ending in <em>believed-done</em> submissions.
           </p>
         </div>
 
