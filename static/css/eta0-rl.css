@@ -98,35 +98,82 @@ img, video, svg {
   max-width: 100%;
 }
 
-.eta-sym {
+.eta-rl {
+  display: inline;
+  white-space: nowrap;
+  font-family: var(--sans);
+  font-style: normal;
+  letter-spacing: -0.02em;
+}
+
+.eta-rl .eta-g {
   font-family: "STIX Two Text", "STIXGeneral", "Times New Roman", "Cambria Math", Georgia, serif;
   font-style: italic;
   font-weight: 600;
+  font-size: 1.07em;
   letter-spacing: 0;
-  white-space: nowrap;
+  margin-right: -0.04em;
 }
 
-.eta-sym sub {
-  font-family: var(--sans);
+.eta-rl sub {
+  font-family: "STIX Two Text", "STIXGeneral", "Times New Roman", Georgia, serif;
   font-style: normal;
-  font-size: 0.56em;
-  vertical-align: -0.18em;
-  line-height: 0;
+  font-size: 0.62em;
   font-weight: 600;
-  margin-left: -0.02em;
-  margin-right: 0.02em;
+  line-height: 0;
+  position: relative;
+  top: 0.16em;
+  vertical-align: baseline;
+  margin-left: 0;
+  margin-right: -0.01em;
 }
 
-.hero-title .eta-sym {
-  font-size: 1.08em;
+.eta-rl .eta-hy {
+  font-family: "STIX Two Text", "STIXGeneral", "Times New Roman", Georgia, serif;
+  font-style: normal;
   font-weight: 500;
+  display: inline-block;
+  margin: 0 0.01em 0 0.02em;
+  position: relative;
+  top: -0.03em;
 }
 
-.hero-title .eta-sym sub {
-  font-size: 0.48em;
-  vertical-align: -0.14em;
-  margin-left: -0.05em;
-  margin-right: 0.02em;
+strong .eta-rl .eta-g,
+strong .eta-rl sub,
+h1 .eta-rl .eta-g,
+h1 .eta-rl sub,
+h2 .eta-rl .eta-g,
+h2 .eta-rl sub,
+h3 .eta-rl .eta-g,
+h3 .eta-rl sub,
+th .eta-rl .eta-g,
+th .eta-rl sub,
+tr.row-ours .eta-rl .eta-g,
+tr.row-ours .eta-rl sub {
+  font-weight: 700;
+}
+
+.hero-title .eta-rl {
+  letter-spacing: -0.03em;
+}
+
+.hero-title .eta-rl .eta-g {
+  font-size: 1.06em;
+  font-weight: 600;
+  margin-right: -0.05em;
+}
+
+.hero-title .eta-rl sub {
+  font-size: 0.56em;
+  font-weight: 600;
+  top: 0.14em;
+  margin-right: 0;
+}
+
+.hero-title .eta-rl .eta-hy {
+  font-weight: 500;
+  margin: 0 0.01em;
+  top: -0.04em;
 }
 
 .tnum {
@@ -197,13 +244,13 @@ img, video, svg {
 }
 
 .nav-project-tag {
-  font-family: var(--mono);
-  font-size: 13px;
+  font-family: var(--sans);
+  font-size: 13.5px;
   font-weight: 600;
   color: var(--ink);
   background: var(--bg-soft);
   border: 1px solid var(--line-strong);
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 5px;
   letter-spacing: -0.01em;
 }

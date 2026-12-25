@@ -15,7 +15,7 @@
   <link rel="icon" type="image/png" href="static/images/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,500;0,600;0,700;1,500;1,600;1,700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="static/css/eta0-rl.css">
 </head>
 <body id="top">
@@ -28,7 +28,7 @@
     <a class="nav-brand" href="#top" aria-label="OpenETA η₀-RL Home">
       <img src="static/images/openeta-wordmark.png" alt="OpenETA — Embodied Task Agent">
       <span class="nav-divider" aria-hidden="true"></span>
-      <span class="nav-project-tag"><span class="eta-sym">η<sub>0</sub></span>-RL</span>
+      <span class="nav-project-tag"><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span></span>
     </a>
 
     <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
@@ -68,12 +68,12 @@
   <div class="hero-band">
     <div class="wrap">
       <p class="eyebrow"><strong>OpenETA · OpenMOSS</strong> &nbsp;·&nbsp; Technical Report &nbsp;·&nbsp; December 2026</p>
-      <h1 class="hero-title"><span class="eta-sym">η<sub>0</sub></span>-RL</h1>
+      <h1 class="hero-title"><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span></h1>
       <p class="hero-sub">Towards General Embodied Intelligence — A Simulation-Trained Robot-Use Agent</p>
       <p class="hero-deck">
         Building embodied agents that generalize reliably across tasks, environments, and robots has long centered on specialist policies trained from robot demonstrations.
         Recent frontier multimodal agents point to a complementary paradigm: treating physical manipulation as a native agentic domain solved through perception, code, and tools, so that embodied capability extends a general model alongside its broad intelligence.
-        We introduce <strong><span class="eta-sym">η<sub>0</sub></span>-RL</strong>, a general Robot-Use Agent (RUA) trained from <code>Qwen3.8-27B</code> purely via simulation reinforcement learning with verifiable rewards (RLVR) and no human demonstrations—pairing a flexible, transparent robotics environment across five general coding harnesses (with <code>robot_sdk</code> and <code>cuRobo</code>) with automated trajectory and environment auditing.
+        We introduce <strong><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span></strong>, a general Robot-Use Agent (RUA) trained from <code>Qwen3.8-27B</code> purely via simulation reinforcement learning with verifiable rewards (RLVR) and no human demonstrations—pairing a flexible, transparent robotics environment across five general coding harnesses (with <code>robot_sdk</code> and <code>cuRobo</code>) with automated trajectory and environment auditing.
       </p>
       <p class="hero-authors"><span>OpenETA Team</span> &nbsp;·&nbsp; OpenMOSS &nbsp;·&nbsp; Shanghai Innovation Institute</p>
 
@@ -169,7 +169,7 @@
         <div class="evo-step is-current">
           <span class="evo-marker" aria-hidden="true"></span>
           <p class="evo-date">Dec 2026 · Demonstration-Free RL (This Work)</p>
-          <h3><span class="eta-sym">η<sub>0</sub></span>-RL: Simulation-Only RLVR</h3>
+          <h3><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span>: Simulation-Only RLVR</h3>
           <p>Trains <code>Qwen3.8-27B</code> as a general Robot-Use Agent (RUA) purely in simulation with no human demonstrations across five coding harnesses, generalizing across OOD tasks, unseen simulators, physical robots, and all 7 general benchmarks.</p>
         </div>
       </div>
@@ -187,7 +187,7 @@
           <img src="static/images/fig1_overview.png" alt="Figure 1 overview showing η₀-RL Robot-Use Agent with cuRobo, robot_sdk, controllers, sensor logs, 5 coding harnesses, zero-shot unseen transfer (VLABench, RoboDojo, Real Franka, Dual-Arm PiPER), and four benchmark summary panels.">
         </div>
         <p class="footnote">
-          Trained purely in simulation on 186 tasks across LIBERO, RoboCasa, RoboTwin 2.0, RoboSuite, and custom wiping tasks with deterministic verifiers only, <span class="eta-sym">η<sub>0</sub></span>-RL drops just −4.8 pp from LIBERO (87.0%) to LIBERO-Pro (82.2%), versus −43.9 pp for specialist VLA π<sub>0.5</sub> (96.9% → 53.0%).
+          Trained purely in simulation on 186 tasks across LIBERO, RoboCasa, RoboTwin 2.0, RoboSuite, and custom wiping tasks with deterministic verifiers only, <span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span> drops just −4.8 pp from LIBERO (87.0%) to LIBERO-Pro (82.2%), versus −43.9 pp for specialist VLA π<sub>0.5</sub> (96.9% → 53.0%).
         </p>
       </div>
 
@@ -245,7 +245,7 @@
         <p class="sec-eyebrow">02 · Real-World Demonstrations &amp; Transfer</p>
         <h2 class="sec-title">Zero-Shot Deployment on Franka &amp; Unseen Dual-Arm PiPER</h2>
         <p class="sec-lead">
-          We deploy the final <strong><span class="eta-sym">η<sub>0</sub></span>-RL</strong> checkpoint (Step 436) on two physical platforms—a 7-DoF <strong>Franka Research 3</strong> arm and an unseen-embodiment <strong>dual-arm AgileX PiPER</strong>—without any real-robot training data or fine-tuning. On both platforms, a trial counts as a success only when a human operator confirms the final scene state; the agent's own <code>submit</code> message is not used as evidence.
+          We deploy the final <strong><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span></strong> checkpoint (Step 436) on two physical platforms—a 7-DoF <strong>Franka Research 3</strong> arm and an unseen-embodiment <strong>dual-arm AgileX PiPER</strong>—without any real-robot training data or fine-tuning. On both platforms, a trial counts as a success only when a human operator confirms the final scene state; the agent's own <code>submit</code> message is not used as evidence.
         </p>
       </div>
 
@@ -268,7 +268,7 @@
         <div class="reel-nav" id="reel-nav" role="tablist" aria-label="Real-world video demonstrations"></div>
         <div class="reel-info">
           <div class="reel-body">
-            <h3 id="reel-title">Reference-Image Whiteboard Sketching (<span class="eta-sym">η<sub>0</sub></span>-RL Mascot)</h3>
+            <h3 id="reel-title">Reference-Image Whiteboard Sketching (<span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span> Mascot)</h3>
             <p id="reel-desc"></p>
           </div>
           <span class="reel-meta" id="reel-meta">Franka FR3 · 4× · 3-View · Zero-Shot</span>
@@ -279,7 +279,7 @@
       <div class="sub-block">
         <h3 class="sub-title">Zero-Shot Real-Robot Quantitative Results</h3>
         <p class="sub-lead">
-          Both <strong><span class="eta-sym">η<sub>0</sub></span>-RL</strong> and <code>Qwen Base</code> run in the same <code>pi</code> harness with calibrated RGB-D cameras, the same controller, and matching prompts (10 trials per task). On Franka, <span class="eta-sym">η<sub>0</sub></span>-RL averages <strong>86.7%</strong> vs. <strong>13.3%</strong> for <code>Qwen Base</code>. On the unseen dual-arm PiPER embodiment, <span class="eta-sym">η<sub>0</sub></span>-RL reaches 70% on pick and place, 20% on two-ring Tower of Hanoi (~4 mm radial clearance), and 20% on bottle uncapping where <code>Qwen Base</code> scores 0% on both dexterous tasks.
+          Both <strong><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span></strong> and <code>Qwen Base</code> run in the same <code>pi</code> harness with calibrated RGB-D cameras, the same controller, and matching prompts (10 trials per task). On Franka, <span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span> averages <strong>86.7%</strong> vs. <strong>13.3%</strong> for <code>Qwen Base</code>. On the unseen dual-arm PiPER embodiment, <span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span> reaches 70% on pick and place, 20% on two-ring Tower of Hanoi (~4 mm radial clearance), and 20% on bottle uncapping where <code>Qwen Base</code> scores 0% on both dexterous tasks.
         </p>
 
         <div class="real-split-grid">
@@ -505,7 +505,7 @@
               <g class="wf-node" data-wf-idx="0">
                 <rect x="6" y="32" width="128" height="72" rx="7"/>
                 <text class="wf-node-k" x="18" y="52">01 · POLICY</text>
-                <text class="wf-node-t" x="18" y="72"><tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" font-style="italic">η</tspan><tspan dy="3" font-size="9">0</tspan><tspan dy="-3">-RL Policy</tspan></text>
+                <text class="wf-node-t" x="18" y="72"><tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" font-style="italic" font-weight="600">η</tspan><tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" dx="-0.8" dy="2.5" font-size="8.5" font-weight="600">0</tspan><tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" dx="-0.3" dy="-2.5">-</tspan><tspan dx="-0.5">RL Policy</tspan></text>
                 <text class="wf-node-s" x="18" y="89">Qwen3.8-27B · vLLM</text>
               </g>
 
@@ -617,7 +617,7 @@
                 <td>Scaffold-bound</td>
               </tr>
               <tr class="row-ours">
-                <td><strong><span class="eta-sym">η<sub>0</sub></span>-RL (Ours)</strong><br><span style="font-weight:500;font-size:12px;">Qwen3.8-27B · 5 harnesses</span></td>
+                <td><strong><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span> (Ours)</strong><br><span style="font-weight:500;font-size:12px;">Qwen3.8-27B · 5 harnesses</span></td>
                 <td>Native coding tools + <code>robot_sdk</code> / <code>cuRobo</code> + 4 MCP calls</td>
                 <td>Audited simulation RLVR (0 demos)</td>
                 <td>82.2% LIBERO-Pro · 76.0% VLABench · real robots</td>
@@ -754,7 +754,7 @@
         <p class="sec-eyebrow">05 · Simulation Evaluation</p>
         <h2 class="sec-title">Multi-Simulator Performance &amp; Unseen Transfer</h2>
         <p class="sec-lead">
-          Evaluated across <strong>491 tasks in 8 suites</strong> (5 fixed seeds per task across all five harnesses at <code>medium</code> effort, 250K output-token cap). <strong><span class="eta-sym">η<sub>0</sub></span>-RL</strong> outperforms every baseline on both standard suites and unseen simulators, more than doubling the strongest baseline on RoboCasa (60.9% vs. 28.9%) and bimanual RoboTwin 2.0 (66.0% vs. 17.2%), and reaching 76.0% on unseen VLABench (vs. ≤24.0% for all baselines).
+          Evaluated across <strong>491 tasks in 8 suites</strong> (5 fixed seeds per task across all five harnesses at <code>medium</code> effort, 250K output-token cap). <strong><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span></strong> outperforms every baseline on both standard suites and unseen simulators, more than doubling the strongest baseline on RoboCasa (60.9% vs. 28.9%) and bimanual RoboTwin 2.0 (66.0% vs. 17.2%), and reaching 76.0% on unseen VLABench (vs. ≤24.0% for all baselines).
         </p>
       </div>
 
@@ -788,7 +788,7 @@
               <button type="button" class="legend-chip is-on" data-series="base"><i class="swatch" style="background:var(--series-base);"></i>Qwen Base</button>
               <button type="button" class="legend-chip is-on" data-series="pear"><i class="swatch" style="background:var(--series-peer);"></i>PEAR</button>
               <button type="button" class="legend-chip is-on" data-series="neso"><i class="swatch" style="background:var(--series-med);"></i>Neso-27B</button>
-              <button type="button" class="legend-chip is-on is-ours-chip" data-series="ours"><i class="swatch" style="background:var(--ours);"></i><strong><span class="eta-sym">η<sub>0</sub></span>-RL (Ours)</strong></button>
+              <button type="button" class="legend-chip is-on is-ours-chip" data-series="ours"><i class="swatch" style="background:var(--ours);"></i><strong><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span> (Ours)</strong></button>
             </div>
             <span class="mb-live-readout" id="mb-live-readout">Mean across 3 suites: <strong>71.3%</strong> (+31.9 pp avg margin)</span>
           </div>
@@ -804,7 +804,7 @@
         <div class="mb-slope-wrap" id="mb-slope-wrap" style="display:none;">
           <div class="svg-chart-wrap" id="chart-ood-slope"></div>
           <p class="footnote">
-            <strong>Perturbation resilience:</strong> Under LIBERO-Pro's 5 perturbation axes (language, position swap, object replacement, goal rewrite, scene layout), specialist VLA π<sub>0.5</sub> falls by 43.9 pp (96.9% → 53.0%), whereas <span class="eta-sym">η<sub>0</sub></span>-RL retains 94.5% of its standard score (87.0% → 82.2%, −4.8 pp).
+            <strong>Perturbation resilience:</strong> Under LIBERO-Pro's 5 perturbation axes (language, position swap, object replacement, goal rewrite, scene layout), specialist VLA π<sub>0.5</sub> falls by 43.9 pp (96.9% → 53.0%), whereas <span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span> retains 94.5% of its standard score (87.0% → 82.2%, −4.8 pp).
           </p>
         </div>
 
@@ -865,7 +865,7 @@
                 <td class="num" data-bench="vlabench">3.6%</td>
               </tr>
               <tr class="row-ours" data-series="ours">
-                <td><span class="eta-sym">η<sub>0</sub></span>-RL (Ours)</td>
+                <td><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span> (Ours)</td>
                 <td class="num" data-bench="libero">87.0%</td>
                 <td class="num" data-bench="robocasa">60.9%</td>
                 <td class="num" data-bench="robotwin">66.0%</td>
@@ -879,7 +879,7 @@
           </table>
         </div>
         <p class="footnote">
-          Suite sizes: LIBERO (40), RoboCasa (47), RoboTwin 2.0 (50), LIBERO-Pro (200), RoboDojo (3: Pick-up, Stack Bowls, Solve Equation), and VLABench (50 official 5-Track groups × 5 episodes). PEAR and Neso-27B run in their train-native harnesses under matched 5-seed, 250K-token budgets; even under <em>Raw Prompt</em> without verifier files, <span class="eta-sym">η<sub>0</sub></span>-RL still beats every baseline on every benchmark.
+          Suite sizes: LIBERO (40), RoboCasa (47), RoboTwin 2.0 (50), LIBERO-Pro (200), RoboDojo (3: Pick-up, Stack Bowls, Solve Equation), and VLABench (50 official 5-Track groups × 5 episodes). PEAR and Neso-27B run in their train-native harnesses under matched 5-seed, 250K-token budgets; even under <em>Raw Prompt</em> without verifier files, <span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span> still beats every baseline on every benchmark.
         </p>
       </div>
 
@@ -1032,7 +1032,7 @@
         <div class="panel-head">
           <div>
             <h3 class="panel-title">General Spatial, Visual &amp; Coding Benchmarks (Table 2)</h3>
-            <p class="panel-sub"><code>Qwen3.8-27B Base</code> vs. <strong><span class="eta-sym">η<sub>0</sub></span>-RL</strong> across 17,046 samples, with inline Δ (pp) gain bars (zero general-domain replay data mixed into RL).</p>
+            <p class="panel-sub"><code>Qwen3.8-27B Base</code> vs. <strong><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span></strong> across 17,046 samples, with inline Δ (pp) gain bars (zero general-domain replay data mixed into RL).</p>
           </div>
         </div>
 
@@ -1044,7 +1044,7 @@
                 <th>Benchmark (Metric)</th>
                 <th class="num">Samples</th>
                 <th class="num">Qwen Base (%)</th>
-                <th class="num col-ours"><span class="eta-sym">η<sub>0</sub></span>-RL (%)</th>
+                <th class="num col-ours"><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span> (%)</th>
                 <th style="width:200px;">Δ (pp) over Base</th>
               </tr>
             </thead>
@@ -1123,7 +1123,7 @@
         <p class="sec-eyebrow">07 · Resources &amp; Citation</p>
         <h2 class="sec-title">OpenETA Ecosystem &amp; Citation</h2>
         <p class="sec-lead">
-          <span class="eta-sym">η<sub>0</sub></span>-RL is part of the <strong>OpenETA</strong> embodied agentic research initiative from OpenMOSS and the Shanghai Innovation Institute.
+          <span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span> is part of the <strong>OpenETA</strong> embodied agentic research initiative from OpenMOSS and the Shanghai Innovation Institute.
         </p>
       </div>
 
@@ -1180,7 +1180,7 @@
 <footer class="site-footer">
   <div class="wrap footer-inner">
     <div class="footer-brand">
-      <strong><span class="eta-sym">η<sub>0</sub></span>-RL · OpenETA</strong> &nbsp;·&nbsp; General Robot-Use Agents &nbsp;·&nbsp; OpenMOSS &amp; Shanghai Innovation Institute
+      <strong><span class="eta-rl"><span class="eta-g">η</span><sub>0</sub><span class="eta-hy">-</span>RL</span> · OpenETA</strong> &nbsp;·&nbsp; General Robot-Use Agents &nbsp;·&nbsp; OpenMOSS &amp; Shanghai Innovation Institute
     </div>
     <div class="footer-links">
       <a href="https://github.com/OpenMOSS/OpenETA-RL" target="_blank" rel="noopener">GitHub</a>
