@@ -1,0 +1,1206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>η₀-RL: Towards General Embodied Intelligence — OpenETA · OpenMOSS</title>
+  <meta name="description" content="η₀-RL is a general Robot-Use Agent (RUA) trained from Qwen3.8-27B purely via simulation RLVR and zero human demonstrations across five coding harnesses—achieving 79.3% multi-simulator success, 82.2% on unseen LIBERO-Pro, 76.0% zero-shot on VLABench, zero-shot real-robot transfer on Franka and unseen dual-arm PiPER, and net gains across all 7 general spatial and coding benchmarks.">
+  <meta name="theme-color" content="#f5f4ed">
+  <meta property="og:site_name" content="OpenMOSS · OpenETA">
+  <meta property="og:title" content="η₀-RL: Towards General Embodied Intelligence">
+  <meta property="og:description" content="A general Robot-Use Agent (RUA) trained from Qwen3.8-27B purely via demonstration-free simulation RLVR across five coding harnesses, with zero-shot real-robot transfer and +1.26 pp general benchmark gains.">
+  <meta property="og:url" content="https://openmoss.ai/OpenETA-RL/">
+  <meta property="og:image" content="https://openmoss.ai/OpenETA-RL/static/images/reel/mascot.jpg">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="static/images/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,500;0,600;1,500;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/css/eta0-rl.css">
+</head>
+<body id="top">
+
+<!-- ========================================================================
+     STICKY TOP NAVIGATION (OpenETA Family Header)
+     ======================================================================== -->
+<header class="site-nav">
+  <div class="wrap nav-inner">
+    <a class="nav-brand" href="#top" aria-label="OpenETA η₀-RL Home">
+      <img src="static/images/openeta-wordmark.png" alt="OpenETA — Embodied Task Agent">
+      <span class="nav-divider" aria-hidden="true"></span>
+      <span class="nav-project-tag"><span class="eta-sym">η<sub>0</sub></span>-RL</span>
+    </a>
+
+    <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+
+    <nav class="nav-links" id="nav-links" aria-label="Primary">
+      <a href="#overview">Overview</a>
+      <a href="#real-world">Real-World</a>
+      <a href="#method">Method</a>
+      <a href="#scaling">Scaling</a>
+      <a href="#benchmarks">Benchmarks</a>
+      <a href="#general">General Audit</a>
+      <a class="nav-v1" href="https://openmoss.ai/OpenETA/" target="_blank" rel="noopener">OpenETA Hub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<!-- ========================================================================
+     FIXED DESKTOP LEFT TOC RAIL (>= 1344px)
+     ======================================================================== -->
+<nav class="toc" aria-label="Table of contents">
+  <div class="toc-title">On this page</div>
+  <ol>
+    <li><a href="#overview"><span class="toc-num">01</span>Paradigm &amp; Overview</a></li>
+    <li><a href="#real-world"><span class="toc-num">02</span>Real-World Transfer</a></li>
+    <li><a href="#method"><span class="toc-num">03</span>Agent-Native RLVR</a></li>
+    <li><a href="#scaling"><span class="toc-num">04</span>Co-Evolution &amp; Scaling</a></li>
+    <li><a href="#benchmarks"><span class="toc-num">05</span>Simulation Benchmarks</a></li>
+    <li><a href="#general"><span class="toc-num">06</span>General Capability Audit</a></li>
+    <li><a href="#citation"><span class="toc-num">07</span>Resources &amp; Citation</a></li>
+  </ol>
+</nav>
+
+<main>
+  <!-- ======================================================================
+       HERO BAND
+       ====================================================================== -->
+  <div class="hero-band">
+    <div class="wrap">
+      <p class="eyebrow"><strong>OpenETA · OpenMOSS</strong> &nbsp;·&nbsp; Technical Report &nbsp;·&nbsp; December 2026</p>
+      <h1 class="hero-title"><span class="eta-sym">η<sub>0</sub></span>-RL</h1>
+      <p class="hero-sub">Towards General Embodied Intelligence — A Simulation-Trained Robot-Use Agent</p>
+      <p class="hero-deck">
+        Building embodied agents that generalize reliably across tasks, environments, and robots has long centered on specialist policies trained from robot demonstrations.
+        Recent frontier multimodal agents point to a complementary paradigm: treating physical manipulation as a native agentic domain solved through perception, code, and tools, so that embodied capability extends a general model alongside its broad intelligence.
+        We introduce <strong><span class="eta-sym">η<sub>0</sub></span>-RL</strong>, a general Robot-Use Agent (RUA) trained from <code>Qwen3.8-27B</code> purely via simulation reinforcement learning with verifiable rewards (RLVR) and no human demonstrations—pairing a flexible, transparent robotics environment across five general coding harnesses (with <code>robot_sdk</code> and <code>cuRobo</code>) with automated trajectory and environment auditing.
+      </p>
+      <p class="hero-authors"><span>OpenETA Team</span> &nbsp;·&nbsp; OpenMOSS &nbsp;·&nbsp; Shanghai Innovation Institute</p>
+
+      <div class="action-bar">
+        <a class="btn btn-primary" href="#real-world">Watch Real-World Demos <span class="btn-arrow">↓</span></a>
+        <a class="btn" href="#benchmarks">Simulation Benchmarks</a>
+        <a class="btn" href="https://github.com/OpenMOSS/OpenETA-RL" target="_blank" rel="noopener">Code (GitHub) <span class="btn-arrow">↗</span></a>
+        <a class="btn" href="https://openmoss.ai/OpenETA/" target="_blank" rel="noopener">OpenETA Hub <span class="btn-arrow">↗</span></a>
+      </div>
+
+      <dl class="metric-strip">
+        <div class="metric-item">
+          <dt>Multi-Simulator RLVR</dt>
+          <dd>
+            <span class="metric-val is-ours">79.3%</span>
+            <span class="metric-note">Up from 11.2% Qwen Base (+68.1 pp) across 438 tasks · 0 human demos</span>
+          </dd>
+        </div>
+        <div class="metric-item">
+          <dt>OOD &amp; Unseen Simulators</dt>
+          <dd>
+            <span class="metric-val is-ours">82.2%</span>
+            <span class="metric-note">LIBERO-Pro (200 OOD) · 76.0% zero-shot VLABench (vs. ≤24.0% baselines)</span>
+          </dd>
+        </div>
+        <div class="metric-item">
+          <dt>Zero-Shot Real Robots</dt>
+          <dd>
+            <span class="metric-val">86.7%</span>
+            <span class="metric-note">Franka average (vs. 13.3% Base) · plus unseen dual-arm PiPER</span>
+          </dd>
+        </div>
+        <div class="metric-item">
+          <dt>General Capability Net Gain</dt>
+          <dd>
+            <span class="metric-val">+1.26 pp</span>
+            <span class="metric-note">Improves all 7/7 spatial &amp; coding suites (74.17% → 75.44%, 17K samples)</span>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </div>
+
+  <!-- Mobile / Tablet Collapsible TOC (<= 1343px) -->
+  <div class="toc-m-wrap">
+    <div class="wrap">
+      <details class="toc-m">
+        <summary>Contents</summary>
+        <ol>
+          <li><a href="#overview"><span class="toc-num">01</span>Paradigm &amp; Overview</a></li>
+          <li><a href="#real-world"><span class="toc-num">02</span>Real-World Demos &amp; Transfer</a></li>
+          <li><a href="#method"><span class="toc-num">03</span>Agent-Native RLVR Method</a></li>
+          <li><a href="#scaling"><span class="toc-num">04</span>Co-Evolution &amp; Scaling</a></li>
+          <li><a href="#benchmarks"><span class="toc-num">05</span>Simulation Benchmarks</a></li>
+          <li><a href="#general"><span class="toc-num">06</span>General Capability Audit</a></li>
+          <li><a href="#citation"><span class="toc-num">07</span>Resources &amp; Citation</a></li>
+        </ol>
+      </details>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       SECTION 01: PARADIGM & OVERVIEW
+       ====================================================================== -->
+  <section class="section" data-sec="overview">
+    <span class="anchor-offset" id="overview"></span>
+    <div class="wrap">
+      <div class="sec-header">
+        <p class="sec-eyebrow">01 · Paradigm &amp; Overview</p>
+        <h2 class="sec-title">Embodiment as a Flexible Agentic Domain</h2>
+        <p class="sec-lead">
+          Much like 3D modeling or visual design, embodiment can be approached as a flexible agentic domain—building <strong>Robot-Use Agents (RUAs)</strong> whose physical control extends a general model's native capabilities.
+          Making embodiment a <strong>net gain</strong> for a general model calls for post-training that orchestrates its native perception, reasoning, and robotics knowledge through a flexible multi-harness environment and simulation-only RLVR backed by automated online auditing.
+        </p>
+      </div>
+
+      <!-- OpenETA Roadmap Timeline -->
+      <div class="evo-timeline" aria-label="OpenETA Evolution">
+        <div class="evo-step">
+          <span class="evo-marker" aria-hidden="true"></span>
+          <p class="evo-date">Aug 2026 · Phase 1</p>
+          <h3>OpenETA v1 Paradigm</h3>
+          <p>Introduced the closed-loop <strong>Observe → Think → Act → Verify</strong> agentic paradigm, trusted receipts, and unified simulator/robot interfaces (<code>arXiv:2608.03924</code>).</p>
+          <a class="evo-link" href="https://arxiv.org/abs/2608.03924" target="_blank" rel="noopener">Read arXiv Paper →</a>
+        </div>
+        <div class="evo-step">
+          <span class="evo-marker" aria-hidden="true"></span>
+          <p class="evo-date">Dec 2026 · Phase 2 (SFT)</p>
+          <h3>ETA0-27B Open-Weight SFT</h3>
+          <p>Brought OpenETA into an open-weight 27B model via two-stage multi-source SFT and tool-call tuning—reaching 83.25% on LIBERO with real-robot zero-shot transfer.</p>
+          <a class="evo-link" href="https://openmoss.ai/OpenETA/" target="_blank" rel="noopener">Visit ETA0-27B Page →</a>
+        </div>
+        <div class="evo-step is-current">
+          <span class="evo-marker" aria-hidden="true"></span>
+          <p class="evo-date">Dec 2026 · Demonstration-Free RL (This Work)</p>
+          <h3><span class="eta-sym">η<sub>0</sub></span>-RL: Simulation-Only RLVR</h3>
+          <p>Trains <code>Qwen3.8-27B</code> as a general Robot-Use Agent (RUA) purely in simulation with no human demonstrations across five coding harnesses, generalizing across OOD tasks, unseen simulators, physical robots, and all 7 general benchmarks.</p>
+        </div>
+      </div>
+
+      <!-- Figure 1 Overview Card -->
+      <div class="viz-panel">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">System &amp; Generalization Overview (Figure 1)</h3>
+            <p class="panel-sub">Training a general Robot-Use Agent (RUA) via simulation-only RL across 436 steps (~510K rollouts).</p>
+          </div>
+          <span class="panel-meta">Click figure to enlarge ⤢</span>
+        </div>
+        <div class="fig-frame" data-zoom-src="static/images/fig1_overview.png" data-zoom-cap="Figure 1: Training a general Robot-Use Agent (RUA) via simulation-only RL (η₀-RL).">
+          <img src="static/images/fig1_overview.png" alt="Figure 1 overview showing η₀-RL Robot-Use Agent with cuRobo, robot_sdk, controllers, sensor logs, 5 coding harnesses, zero-shot unseen transfer (VLABench, RoboDojo, Real Franka, Dual-Arm PiPER), and four benchmark summary panels.">
+        </div>
+        <p class="footnote">
+          Trained purely in simulation on 186 tasks across LIBERO, RoboCasa, RoboTwin 2.0, RoboSuite, and custom wiping tasks with deterministic verifiers only, <span class="eta-sym">η<sub>0</sub></span>-RL drops just −4.8 pp from LIBERO (87.0%) to LIBERO-Pro (82.2%), versus −43.9 pp for specialist VLA π<sub>0.5</sub> (96.9% → 53.0%).
+        </p>
+      </div>
+
+      <!-- Figure 2 Embodied Aha Moment Interactive Strip -->
+      <div class="viz-panel">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">Embodied "Aha Moment": Autonomous Physical Telemetry Debugging</h3>
+            <p class="panel-sub">RoboCasa <code>PickPlaceCounterToStandMixer</code> (<code>pi</code> harness). Click any stage to inspect the trajectory and self-diagnosis.</p>
+          </div>
+        </div>
+
+        <div class="aha-grid" role="tablist" aria-label="Self-debugging stages">
+          <button type="button" class="aha-card" role="tab" aria-selected="false">
+            <div class="aha-card-head"><span>1. Segment &amp; Verify</span><span>RGB-D</span></div>
+            <div class="aha-card-img"><img src="static/images/case9/stage1.jpg" alt="Stage 1: 3D cake and stand-mixer bowl segmentation"></div>
+            <div class="aha-card-cap">Segments 3D cake &amp; bowl masks</div>
+          </button>
+          <button type="button" class="aha-card is-active" role="tab" aria-selected="true">
+            <div class="aha-card-head"><span>2. Control Stall</span><span>30.4 N</span></div>
+            <div class="aha-card-img"><img src="static/images/case9/stage2.jpg" alt="Stage 2: Wrist jams at overhanging mixer head under default OSC"></div>
+            <div class="aha-card-cap">Wrist jams at mixer head</div>
+          </button>
+          <button type="button" class="aha-card" role="tab" aria-selected="false">
+            <div class="aha-card-head"><span>3. Reconfigure &amp; Lift</span><span>joint_pd</span></div>
+            <div class="aha-card-img"><img src="static/images/case9/stage3.jpg" alt="Stage 3: Reconfigured 7-DoF arm posture clears mixer head"></div>
+            <div class="aha-card-cap">New posture clears mixer head</div>
+          </button>
+          <button type="button" class="aha-card" role="tab" aria-selected="false">
+            <div class="aha-card-head"><span>4. Place &amp; Verify</span><span>PASS</span></div>
+            <div class="aha-card-img"><img src="static/images/case9/stage4.jpg" alt="Stage 4: Cake seated inside mixer bowl with zero safety violations"></div>
+            <div class="aha-card-cap">Cake seated; 0 safety violations</div>
+          </button>
+        </div>
+
+        <div class="aha-console">
+          <div>
+            <div class="aha-console-label" id="aha-console-label">Stage 2 · Telemetry Inspection</div>
+            <h4 id="aha-console-title">Control Stall at Overhanging Mixer Head (30.4 N)</h4>
+            <p id="aha-console-text"></p>
+          </div>
+          <div class="aha-trace" id="aha-console-trace"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 02: REAL-WORLD DEMOS & ZERO-SHOT TRANSFER
+       ====================================================================== -->
+  <section class="section section-tinted" data-sec="real-world">
+    <span class="anchor-offset" id="real-world"></span>
+    <div class="wrap">
+      <div class="sec-header">
+        <p class="sec-eyebrow">02 · Real-World Demonstrations &amp; Transfer</p>
+        <h2 class="sec-title">Zero-Shot Deployment on Franka &amp; Unseen Dual-Arm PiPER</h2>
+        <p class="sec-lead">
+          We deploy the final <strong><span class="eta-sym">η<sub>0</sub></span>-RL</strong> checkpoint (Step 436) on two physical platforms—a 7-DoF <strong>Franka Research 3</strong> arm and an unseen-embodiment <strong>dual-arm AgileX PiPER</strong>—without any real-robot training data or fine-tuning. On both platforms, a trial counts as a success only when a human operator confirms the final scene state; the agent's own <code>submit</code> message is not used as evidence.
+        </p>
+      </div>
+
+      <!-- Interactive 16:9 Video Reel (7 Franka + 3 Dual-Arm PiPER Unified 3-View Videos) -->
+      <div class="reel">
+        <div class="reel-plat-bar" id="reel-plat-bar" role="tablist" aria-label="Robot platform">
+          <button type="button" class="reel-plat-btn is-active" role="tab" aria-selected="true" data-plat="franka">Franka Research 3 (7 Demos)</button>
+          <button type="button" class="reel-plat-btn" role="tab" aria-selected="false" data-plat="piper">Dual-Arm AgileX PiPER · Unseen Embodiment (3 Demos)</button>
+        </div>
+        <div class="reel-stage">
+          <video id="reel-video" muted playsinline preload="auto" poster="static/images/reel/mascot.jpg"></video>
+          <div class="reel-controls" id="reel-controls">
+            <button type="button" class="reel-ctrl-btn" id="reel-play-btn" aria-label="Play or pause video">▶ Play</button>
+            <input type="range" class="reel-seek" id="reel-seek" min="0" max="1000" value="0" step="1" aria-label="Seek video timeline" style="--p: 0%;">
+            <span class="reel-time" id="reel-time">0:00 / 0:00</span>
+            <button type="button" class="reel-ctrl-icon" id="reel-fs-btn" title="Fullscreen" aria-label="Toggle fullscreen">⛶</button>
+          </div>
+        </div>
+        <div class="scroll-hint-m">Swipe tabs to browse all demos →</div>
+        <div class="reel-nav" id="reel-nav" role="tablist" aria-label="Real-world video demonstrations"></div>
+        <div class="reel-info">
+          <div class="reel-body">
+            <h3 id="reel-title">Reference-Image Whiteboard Sketching (<span class="eta-sym">η<sub>0</sub></span>-RL Mascot)</h3>
+            <p id="reel-desc"></p>
+          </div>
+          <span class="reel-meta" id="reel-meta">Franka FR3 · 4× · 3-View · Zero-Shot</span>
+        </div>
+      </div>
+
+      <!-- Quantitative Real-Robot Evaluation (Dot Matrices) -->
+      <div class="sub-block">
+        <h3 class="sub-title">Zero-Shot Real-Robot Quantitative Results</h3>
+        <p class="sub-lead">
+          Both <strong><span class="eta-sym">η<sub>0</sub></span>-RL</strong> and <code>Qwen Base</code> run in the same <code>pi</code> harness with calibrated RGB-D cameras, the same controller, and matching prompts (10 trials per task). On Franka, <span class="eta-sym">η<sub>0</sub></span>-RL averages <strong>86.7%</strong> vs. <strong>13.3%</strong> for <code>Qwen Base</code>. On the unseen dual-arm PiPER embodiment, <span class="eta-sym">η<sub>0</sub></span>-RL reaches 70% on pick and place, 20% on two-ring Tower of Hanoi (~4 mm radial clearance), and 20% on bottle uncapping where <code>Qwen Base</code> scores 0% on both dexterous tasks.
+        </p>
+
+        <div class="real-split-grid">
+          <!-- Franka Dot Matrix -->
+          <div class="viz-panel" style="margin-bottom: 0;">
+            <div class="panel-head">
+              <div>
+                <h4 class="panel-title">Franka Research 3 (7-DoF + Robotiq 2F)</h4>
+                <p class="panel-sub">3 calibrated RGB-D views · 10 trials per task · 86.7% vs. 13.3% Base</p>
+              </div>
+            </div>
+            <div class="dot-matrix" aria-label="Franka trial outcomes">
+              <div class="dot-row">
+                <div class="dot-label">Clean table<span class="dot-sub">3 objects → basket</span></div>
+                <div class="dot-track">
+                  <span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span>
+                </div>
+                <div class="dot-score">100%<small>Base 40%</small></div>
+              </div>
+              <div class="dot-row">
+                <div class="dot-label">Stack plates<span class="dot-sub">Nest 3 shallow plates</span></div>
+                <div class="dot-track">
+                  <span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span>
+                </div>
+                <div class="dot-score">100%<small>Base 0%</small></div>
+              </div>
+              <div class="dot-row">
+                <div class="dot-label">Slot insertion<span class="dot-sub">Shape-sorting board</span></div>
+                <div class="dot-track">
+                  <span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span>
+                </div>
+                <div class="dot-score">60%<small>Base 0%</small></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual-Arm PiPER Dot Matrix -->
+          <div class="viz-panel" style="margin-bottom: 0;">
+            <div class="panel-head">
+              <div>
+                <h4 class="panel-title">Dual-Arm AgileX PiPER <span class="badge-unseen">Unseen Embodiment</span></h4>
+                <p class="panel-sub">Two 6-DoF arms · no wrist F/T · 10 trials per task</p>
+              </div>
+            </div>
+            <div class="dot-matrix" aria-label="Dual-arm PiPER trial outcomes">
+              <div class="dot-row">
+                <div class="dot-label">Pick &amp; place<span class="dot-sub">6 tabletop objects</span></div>
+                <div class="dot-track">
+                  <span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span>
+                </div>
+                <div class="dot-score">70%<small>Base 60%</small></div>
+              </div>
+              <div class="dot-row">
+                <div class="dot-label">Tower of Hanoi<span class="dot-sub">2 rings · ~4 mm clearance</span></div>
+                <div class="dot-track">
+                  <span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span>
+                </div>
+                <div class="dot-score">20%<small>Base 0%</small></div>
+              </div>
+              <div class="dot-row">
+                <div class="dot-label">Bottle uncapping<span class="dot-sub">Bimanual hold &amp; unscrew</span></div>
+                <div class="dot-track">
+                  <span class="dot-unit is-hit is-ours"></span><span class="dot-unit is-hit is-ours"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span><span class="dot-unit"></span>
+                </div>
+                <div class="dot-score">20%<small>Base 0%</small></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Focused Keyframe Storyboards (Dual-Arm PiPER primary + optional Franka Eval) -->
+        <div class="viz-panel" data-tab-group="real-storyboards">
+          <div class="panel-head">
+            <div>
+              <h4 class="panel-title">Physical Rollout Keyframes &amp; Closed-Loop Recoveries</h4>
+              <p class="panel-sub">External RGB-D camera sequences on the unseen dual-arm PiPER platform and Franka evaluation suite. Click any frame to enlarge.</p>
+            </div>
+          </div>
+
+          <div class="chart-tabs" role="tablist">
+            <button type="button" class="chart-tab is-active" data-tab="sb-piper">Dual-Arm PiPER (Unseen Embodiment)</button>
+            <button type="button" class="chart-tab" data-tab="sb-franka">Franka Eval Suite</button>
+          </div>
+
+          <!-- PiPER Storyboard -->
+          <div class="tab-pane is-active" data-pane="sb-piper">
+            <div class="storyboard-grid">
+              <div class="story-card">
+                <div class="story-head"><h4>Pick &amp; Place (Dual-Arm Relay)</h4><div class="story-head-r"><button type="button" class="story-watch-btn" data-jump-plat="piper" data-jump-id="piper_pick">▶ Watch</button><span class="story-stat">70% · Base 60%</span></div></div>
+                <div class="story-frames">
+                  <div class="story-frame" data-zoom-src="static/images/real/piper_pick_1.jpg" data-zoom-cap="Dual-Arm PiPER Pick & Place — Start"><img src="static/images/real/piper_pick_1.jpg" alt="PiPER pick and place start"><span>Start</span></div>
+                  <div class="story-frame" data-zoom-src="static/images/real/piper_pick_2.jpg" data-zoom-cap="Dual-Arm PiPER Pick & Place — Action"><img src="static/images/real/piper_pick_2.jpg" alt="PiPER pick and place action"><span>Action</span></div>
+                  <div class="story-frame" data-zoom-src="static/images/real/piper_pick_3.jpg" data-zoom-cap="Dual-Arm PiPER Pick & Place — Result"><img src="static/images/real/piper_pick_3.jpg" alt="PiPER pick and place result"><span>Result</span></div>
+                </div>
+                <p class="story-note">Relays out-of-reach objects across the table center between arms. In the ketchup trial, it re-localized and recovered after knocking the bottle over during retreat; on the wide bell pepper, it measured again and lifted it by the stalk.</p>
+              </div>
+              <div class="story-card">
+                <div class="story-head"><h4>Tower of Hanoi (Two Rings)</h4><div class="story-head-r"><button type="button" class="story-watch-btn" data-jump-plat="piper" data-jump-id="piper_hanoi">▶ Watch</button><span class="story-stat">20% · Base 0%</span></div></div>
+                <div class="story-frames">
+                  <div class="story-frame" data-zoom-src="static/images/real/piper_hanoi_1.jpg" data-zoom-cap="Dual-Arm PiPER Tower of Hanoi — Start"><img src="static/images/real/piper_hanoi_1.jpg" alt="PiPER Tower of Hanoi start"><span>Start</span></div>
+                  <div class="story-frame" data-zoom-src="static/images/real/piper_hanoi_2.jpg" data-zoom-cap="Dual-Arm PiPER Tower of Hanoi — Action"><img src="static/images/real/piper_hanoi_2.jpg" alt="PiPER Tower of Hanoi action"><span>Action</span></div>
+                  <div class="story-frame" data-zoom-src="static/images/real/piper_hanoi_3.jpg" data-zoom-cap="Dual-Arm PiPER Tower of Hanoi — Result"><img src="static/images/real/piper_hanoi_3.jpg" alt="PiPER Tower of Hanoi result"><span>Result</span></div>
+                </div>
+                <p class="story-note">Plans the three legal moves on its own and threads rings onto upright posts with roughly 4 mm of clearance on each side of the post.</p>
+              </div>
+              <div class="story-card">
+                <div class="story-head"><h4>Bimanual Bottle Uncapping</h4><div class="story-head-r"><button type="button" class="story-watch-btn" data-jump-plat="piper" data-jump-id="piper_uncap">▶ Watch</button><span class="story-stat">20% · Base 0%</span></div></div>
+                <div class="story-frames">
+                  <div class="story-frame" data-zoom-src="static/images/real/piper_uncap_1.jpg" data-zoom-cap="Dual-Arm PiPER Bottle Uncapping — Start"><img src="static/images/real/piper_uncap_1.jpg" alt="PiPER bottle uncapping start"><span>Start</span></div>
+                  <div class="story-frame" data-zoom-src="static/images/real/piper_uncap_2.jpg" data-zoom-cap="Dual-Arm PiPER Bottle Uncapping — Action"><img src="static/images/real/piper_uncap_2.jpg" alt="PiPER bottle uncapping action"><span>Action</span></div>
+                  <div class="story-frame" data-zoom-src="static/images/real/piper_uncap_3.jpg" data-zoom-cap="Dual-Arm PiPER Bottle Uncapping — Result"><img src="static/images/real/piper_uncap_3.jpg" alt="PiPER bottle uncapping result"><span>Result</span></div>
+                </div>
+                <p class="story-note">One arm lifts and holds the bottle while the other aligns, unscrews the cap, and sets both parts down separately on the table.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Franka Eval Storyboard -->
+          <div class="tab-pane" data-pane="sb-franka">
+            <div class="storyboard-grid">
+              <div class="story-card">
+                <div class="story-head"><h4>Clean Table (3 Objects)</h4><div class="story-head-r"><button type="button" class="story-watch-btn" data-jump-plat="franka" data-jump-id="cleanup">▶ Watch</button><span class="story-stat">100% · Base 40%</span></div></div>
+                <div class="story-frames">
+                  <div class="story-frame" data-zoom-src="static/images/real/franka_clean_1.jpg" data-zoom-cap="Franka Clean Table — Start"><img src="static/images/real/franka_clean_1.jpg" alt="Franka clean table start"><span>Start</span></div>
+                  <div class="story-frame" data-zoom-src="static/images/real/franka_clean_2.jpg" data-zoom-cap="Franka Clean Table — Action"><img src="static/images/real/franka_clean_2.jpg" alt="Franka clean table action"><span>Action</span></div>
+                  <div class="story-frame" data-zoom-src="static/images/real/franka_clean_3.jpg" data-zoom-cap="Franka Clean Table — Result"><img src="static/images/real/franka_clean_3.jpg" alt="Franka clean table result"><span>Result</span></div>
+                </div>
+                <p class="story-note">Picks three scattered tabletop objects around a woven basket and places all three into the basket across every trial.</p>
+              </div>
+              <div class="story-card">
+                <div class="story-head"><h4>Stack Plates (3 Nested)</h4><div class="story-head-r"><button type="button" class="story-watch-btn" data-jump-plat="franka" data-jump-id="plates">▶ Watch</button><span class="story-stat">100% · Base 0%</span></div></div>
+                <div class="story-frames">
+                  <div class="story-frame" data-zoom-src="static/images/real/franka_stack_1.jpg" data-zoom-cap="Franka Stack Plates — Start"><img src="static/images/real/franka_stack_1.jpg" alt="Franka stack plates start"><span>Start</span></div>
+                  <div class="story-frame" data-zoom-src="static/images/real/franka_stack_2.jpg" data-zoom-cap="Franka Stack Plates — Action"><img src="static/images/real/franka_stack_2.jpg" alt="Franka stack plates action"><span>Action</span></div>
+                  <div class="story-frame" data-zoom-src="static/images/real/franka_stack_3.jpg" data-zoom-cap="Franka Stack Plates — Result"><img src="static/images/real/franka_stack_3.jpg" alt="Franka stack plates result"><span>Result</span></div>
+                </div>
+                <p class="story-note">Nests blue, pink, and gray plates accurately in all trials. <code>Qwen Base</code> scores 0% due to gross geometric calculation bugs in code (such as estimating plate radii above 10 m).</p>
+              </div>
+              <div class="story-card">
+                <div class="story-head"><h4>Slot Insertion (Shape Board)</h4><div class="story-head-r"><button type="button" class="story-watch-btn" data-jump-plat="franka" data-jump-id="slot">▶ Watch</button><span class="story-stat">60% · Base 0%</span></div></div>
+                <div class="story-frames">
+                  <div class="story-frame" data-zoom-src="static/images/real/franka_insert_1.jpg" data-zoom-cap="Franka Slot Insertion — Start"><img src="static/images/real/franka_insert_1.jpg" alt="Franka slot insertion start"><span>Start</span></div>
+                  <div class="story-frame" data-zoom-src="static/images/real/franka_insert_2.jpg" data-zoom-cap="Franka Slot Insertion — Action"><img src="static/images/real/franka_insert_2.jpg" alt="Franka slot insertion action"><span>Action</span></div>
+                  <div class="story-frame" data-zoom-src="static/images/real/franka_insert_3.jpg" data-zoom-cap="Franka Slot Insertion — Result"><img src="static/images/real/franka_insert_3.jpg" alt="Franka slot insertion result"><span>Result</span></div>
+                </div>
+                <p class="story-note">Matches block cross-sections to tight shape-sorting cutouts and inserts them; remaining failures stem from tight clearance misalignment or trying a non-matching cutout.</p>
+              </div>
+            </div>
+          </div>
+          <p class="footnote">All 6 tasks were evaluated over 10 trials per task without any real-robot training data or fine-tuning.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 03: METHOD — AGENT-NATIVE INTERFACE & STABILIZED RLVR
+       ====================================================================== -->
+  <section class="section" data-sec="method">
+    <span class="anchor-offset" id="method"></span>
+    <div class="wrap">
+      <div class="sec-header">
+        <p class="sec-eyebrow">03 · Method</p>
+        <h2 class="sec-title">Agent-Native Robotics Stack &amp; Stabilized RLVR</h2>
+        <p class="sec-lead">
+          Scaling demonstration-free RLVR in physics simulators requires solving three coupled challenges: exposing full-stack control depth without overfitting to a single agent scaffold, keeping simulation rewards clean via continuous coding-agent auditing, and stabilizing off-policy gradients over long multi-turn horizons.
+        </p>
+      </div>
+
+      <!-- Figure 3 Architecture Overview Card -->
+      <div class="viz-panel">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">Closed-Loop RLVR &amp; Auditing Framework (Figure 3)</h3>
+            <p class="panel-sub">Multi-turn rollouts with opt-in control depth (§3.1), closed-loop coding-agent auditing (§3.2), and turn-level off-policy RLVR (§3.3).</p>
+          </div>
+          <span class="panel-meta">Click figure to enlarge ⤢</span>
+        </div>
+        <div class="fig-frame" data-zoom-src="static/images/fig3_method.png" data-zoom-cap="Figure 3: Multi-turn rollout & opt-in control depth, turn-level credit & off-policy RLVR, and closed-loop coding-agent auditing.">
+          <img src="static/images/fig3_method.png" alt="Figure 3 diagram illustrating (a) multi-turn rollout and opt-in control depth from Default OSC to custom 100 Hz control laws, (b) matched rollout groups with turn-level credit and off-policy RLVR, and (c) closed-loop coding-agent auditing and curriculum updates.">
+        </div>
+      </div>
+
+      <!-- Interactive Closed-Loop Pipeline & Control Depth Widget -->
+      <div class="wf-panel">
+        <div class="wf-toolbar">
+          <div class="wf-mode-group" role="tablist" aria-label="Architecture view mode">
+            <button type="button" class="wf-tab is-active" data-wf-mode="loop">Closed-Loop RLVR Pipeline</button>
+            <button type="button" class="wf-tab" data-wf-mode="stack">Opt-In Control Stack Depth</button>
+          </div>
+          <button type="button" class="wf-play-btn" id="wf-play-btn">▶ Auto-Cycle</button>
+        </div>
+
+        <div class="wf-stage-grid">
+          <div class="wf-diagram-col">
+            <!-- SVG Mode 1: RLVR Closed Loop (Figure 3 Architecture) -->
+            <svg class="wf-svg" id="wf-svg-loop" viewBox="0 0 568 286" xmlns="http://www.w3.org/2000/svg" aria-label="Closed-loop RLVR pipeline diagram">
+              <defs>
+                <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#ccc8ba"/>
+                </marker>
+                <marker id="arr-brand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#1565d8"/>
+                </marker>
+              </defs>
+
+              <!-- Edges -->
+              <path class="wf-path" data-wf-edge="0" d="M 134 54 L 208 54" marker-end="url(#arr-brand)"/>
+              <path class="wf-path" data-wf-edge="1" d="M 208 82 L 134 82" marker-end="url(#arr-brand)"/>
+              <path class="wf-path" data-wf-edge="1" d="M 378 68 L 430 68" marker-end="url(#arr-brand)"/>
+              <path class="wf-path" data-wf-edge="2" d="M 494 104 L 494 162 L 404 162" marker-end="url(#arr-brand)"/>
+              <path class="wf-path" data-wf-edge="3" d="M 293 134 L 293 104" marker-end="url(#arr-brand)"/>
+              <path class="wf-path" data-wf-edge="2" d="M 494 104 L 494 234 L 404 234" marker-end="url(#arr-brand)"/>
+              <path class="wf-path" data-wf-edge="4" d="M 184 234 L 70 234 L 70 106" marker-end="url(#arr-brand)"/>
+
+              <!-- Edge labels -->
+              <text x="171" y="46" text-anchor="middle" fill="#6b6b62" font-family="JetBrains Mono, monospace" font-size="9">Code / MCP</text>
+              <text x="171" y="96" text-anchor="middle" fill="#6b6b62" font-family="JetBrains Mono, monospace" font-size="9">RGB-D / FT</text>
+              <text x="404" y="60" text-anchor="middle" fill="#6b6b62" font-family="JetBrains Mono, monospace" font-size="9">Traces</text>
+              <text x="70" y="274" text-anchor="start" fill="#1565d8" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600">Async Weight Sync (lag ≤ 4)</text>
+
+              <!-- Node 0: Policy -->
+              <g class="wf-node" data-wf-idx="0">
+                <rect x="6" y="32" width="128" height="72" rx="7"/>
+                <text class="wf-node-k" x="18" y="52">01 · POLICY</text>
+                <text class="wf-node-t" x="18" y="72"><tspan font-family="STIX Two Text, STIXGeneral, Times New Roman, Georgia, serif" font-style="italic">η</tspan><tspan dy="3" font-size="9">0</tspan><tspan dy="-3">-RL Policy</tspan></text>
+                <text class="wf-node-s" x="18" y="89">Qwen3.8-27B · vLLM</text>
+              </g>
+
+              <!-- Node 1: Multi-Harness Sandbox -->
+              <g class="wf-node" data-wf-idx="1">
+                <rect x="208" y="32" width="170" height="72" rx="7"/>
+                <text class="wf-node-k" x="220" y="52">02 · SANDBOX</text>
+                <text class="wf-node-t" x="220" y="72">Multi-Harness Env</text>
+                <text class="wf-node-s" x="220" y="89">5 Harnesses · robot_sdk</text>
+              </g>
+
+              <!-- Node 2: Offline Verifier -->
+              <g class="wf-node" data-wf-idx="2">
+                <rect x="430" y="32" width="130" height="72" rx="7"/>
+                <text class="wf-node-k" x="442" y="52">03 · VERIFIER</text>
+                <text class="wf-node-t" x="442" y="72">Offline Gate</text>
+                <text class="wf-node-s" x="442" y="89">Task + Force Veto</text>
+              </g>
+
+              <!-- Node 3: Coding-Agent Auditing -->
+              <g class="wf-node" data-wf-idx="3">
+                <rect x="184" y="134" width="220" height="54" rx="7" stroke-dasharray="4 3"/>
+                <text class="wf-node-k" x="196" y="153">04 · CODING-AGENT AUDIT</text>
+                <text class="wf-node-t" x="196" y="173">Pre-Admission &amp; Online Fixes</text>
+              </g>
+
+              <!-- Node 4: Async RLVR Trainer -->
+              <g class="wf-node" data-wf-idx="4">
+                <rect x="184" y="206" width="220" height="54" rx="7"/>
+                <text class="wf-node-k" x="196" y="225">05 · ASYNC TRAINER</text>
+                <text class="wf-node-t" x="196" y="245">FSDP2 + Ulysses (SP=8)</text>
+              </g>
+            </svg>
+
+            <!-- SVG Mode 2: Opt-In Control Depth -->
+            <svg class="wf-svg" id="wf-svg-stack" viewBox="0 0 540 278" style="display:none;" xmlns="http://www.w3.org/2000/svg" aria-label="Opt-in control stack depth diagram">
+              <path class="wf-path" data-wf-edge="0" d="M 270 64 L 270 80"/>
+              <path class="wf-path" data-wf-edge="1" d="M 270 132 L 270 148"/>
+              <path class="wf-path" data-wf-edge="2" d="M 270 200 L 270 216"/>
+
+              <g class="wf-node" data-wf-idx="0">
+                <rect x="20" y="10" width="500" height="54" rx="7"/>
+                <text class="wf-node-k" x="36" y="29">LAYER 1 · OBSERVATION</text>
+                <text class="wf-node-t" x="36" y="49">Multi-View RGB-D &amp; 100 Hz Traces</text>
+                <text class="wf-node-s" x="504" y="49" text-anchor="end">observe() · obs/</text>
+              </g>
+              <g class="wf-node" data-wf-idx="1">
+                <rect x="20" y="78" width="500" height="54" rx="7"/>
+                <text class="wf-node-k" x="36" y="97">LAYER 2 · PLANNING (OPT-IN)</text>
+                <text class="wf-node-t" x="36" y="117">Collision-Free cuRobo &amp; Batched IK</text>
+                <text class="wf-node-s" x="504" y="117" text-anchor="end">Python / MCP</text>
+              </g>
+              <g class="wf-node" data-wf-idx="2">
+                <rect x="20" y="146" width="500" height="54" rx="7"/>
+                <text class="wf-node-k" x="36" y="165">LAYER 3 · CONTROLLER &amp; TRAJECTORY</text>
+                <text class="wf-node-t" x="36" y="185">Switchable Controllers &amp; Force Compliance</text>
+                <text class="wf-node-s" x="504" y="185" text-anchor="end">osc · joint_pd · .npz</text>
+              </g>
+              <g class="wf-node" data-wf-idx="3">
+                <rect x="20" y="214" width="500" height="54" rx="7"/>
+                <text class="wf-node-k" x="36" y="233">LAYER 4 · REAL-TIME CUSTOM LAWS</text>
+                <text class="wf-node-t" x="36" y="253">Hot-Loaded Control Injection</text>
+                <text class="wf-node-s" x="504" y="253" text-anchor="end">compute_action() @ 100Hz</text>
+              </g>
+            </svg>
+
+            <p class="wf-hint">Click any stage in the diagram to inspect details.</p>
+          </div>
+
+          <div class="wf-inspector">
+            <div>
+              <div class="wf-step-label" id="wf-step-label">Step 01 · Multimodal Coding Policy</div>
+              <h3 id="wf-title">Qwen3.8-27B Across Five Coding Harnesses</h3>
+              <p id="wf-desc"></p>
+              <pre class="wf-code" id="wf-code" style="display:none;"></pre>
+              <dl class="wf-specs" id="wf-specs"></dl>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Paradigm Comparison Table (Replaces animated flowchart) -->
+      <div class="sub-block">
+        <h3 class="sub-title">Comparison with Specialist Policies &amp; Minimalist RUAs</h3>
+        <div class="table-wrap">
+          <table class="acad-table">
+            <thead>
+              <tr>
+                <th>Paradigm</th>
+                <th>Control Interface</th>
+                <th>Training Regime</th>
+                <th>OOD &amp; Unseen Simulators</th>
+                <th>General Capabilities</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Specialist Policies</strong><br><span style="color:var(--mute);font-size:12px;">VLAs / WAMs (π<sub>0.5</sub>, OpenVLA)</span></td>
+                <td>Fixed action head / motor tokens</td>
+                <td>Robot demonstrations / SFT</td>
+                <td>−43.9 pp drop on LIBERO-Pro (96.9% → 53.0%)</td>
+                <td>Degrades general VLM abilities</td>
+              </tr>
+              <tr>
+                <td><strong>Minimalist RUAs</strong><br><span style="color:var(--mute);font-size:12px;">PEAR, Neso-27B</span></td>
+                <td>Single scaffold; end-effector commands only</td>
+                <td>RL without programmatic libraries</td>
+                <td>≤28.9% RoboCasa · ≤17.2% VLABench</td>
+                <td>Scaffold-bound</td>
+              </tr>
+              <tr class="row-ours">
+                <td><strong><span class="eta-sym">η<sub>0</sub></span>-RL (Ours)</strong><br><span style="font-weight:500;font-size:12px;">Qwen3.8-27B · 5 harnesses</span></td>
+                <td>Native coding tools + <code>robot_sdk</code> / <code>cuRobo</code> + 4 MCP calls</td>
+                <td>Audited simulation RLVR (0 demos)</td>
+                <td>82.2% LIBERO-Pro · 76.0% VLABench · real robots</td>
+                <td>+1.26 pp net gain across 7/7 suites</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 4 Key RLVR Stabilization Recipes -->
+      <div class="viz-panel">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">Asynchronous Multi-Turn RLVR Optimization</h3>
+            <p class="panel-sub">Four components stabilizing 436 steps (~510K trajectories) of asynchronous off-policy RL over FSDP2 + Ulysses (SP=8).</p>
+          </div>
+        </div>
+
+        <div class="recipe-grid" style="margin-top: 8px; padding-top: 18px;">
+          <div class="recipe-item">
+            <div class="deploy-tag">Off-Policy Surrogate</div>
+            <h4>Top-32 Score-Centered TIS</h4>
+            <p>Episode-length-normalized Dr.GRPO (no KL or entropy penalty) paired with token-level TIS (C<sub>TIS</sub> = 2.0) and score centering over the top-32 sampler tokens with analytical tail-mass absorption to cancel asymmetric truncation drift.</p>
+          </div>
+          <div class="recipe-item">
+            <div class="deploy-tag">Effort-Aware Reward</div>
+            <h4>Gated 1:1:5 Pass-Only Length Penalty</h4>
+            <p>Activates only when a group has at least two passing rollouts (|P<sub>g</sub>| ≥ 2), weighting user-facing content and compaction summaries 5× over thinking and tool-call tokens across low, medium, and xhigh effort tiers (capped at 0.10).</p>
+          </div>
+          <div class="recipe-item">
+            <div class="deploy-tag">Turn-Level Credit Assignment</div>
+            <h4>Mass-Conserving Segment Rebalancing</h4>
+            <p>Zeroes positive advantages and amplifies negative ones (κ = 1.5) on defective turns exhibiting unclosed thinking blocks, special-tag leaks, repetition, or tool calls during compaction, while rescaling clean tokens to preserve advantage mass.</p>
+          </div>
+          <div class="recipe-item">
+            <div class="deploy-tag">Numerical Stability</div>
+            <h4>Two-Group FP32 AdamW</h4>
+            <p>Maintains FP32 master weights under FSDP2 + Ulysses (SP = 8) and sets ε = 5×10<sup>−8</sup> on embedding and LM-head rows versus 10<sup>−8</sup> on the trunk to suppress rare-token second-moment spikes over long horizons.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 04: CO-EVOLUTION & SCALING
+       ====================================================================== -->
+  <section class="section section-tinted" data-sec="scaling">
+    <span class="anchor-offset" id="scaling"></span>
+    <div class="wrap">
+      <div class="sec-header">
+        <p class="sec-eyebrow">04 · Training Dynamics &amp; Scaling</p>
+        <h2 class="sec-title">Environment–Policy Co-Evolution Across 436 Steps</h2>
+        <p class="sec-lead">
+          The entire policy emerged from a single continuous <strong>436-step asynchronous run (~510K valid trajectories)</strong> across 186 dynamically curated tasks and five coding harnesses. Online coding-agent audits turned failure telemetry into concrete environment, sandbox, and optimization upgrades.
+        </p>
+      </div>
+
+      <!-- 3-Stage Training Run Editorial Strip (distinct from Sec 01 timeline) -->
+      <div class="stage-grid" aria-label="Three stages of the 436-step RL run">
+        <div class="stage-col">
+          <div class="stage-step">Steps 0–280</div>
+          <h3>Curriculum expansion &amp; online auditing</h3>
+          <p>Started on 58 tasks across the five harnesses after reserving an initial OOD split. Across Steps 193–257, expanded to 186 tasks by rolling out the current checkpoint on unassigned candidates, clearing simulator/trajectory audits, and excluding all-fail or all-pass tasks.</p>
+        </div>
+        <div class="stage-col">
+          <div class="stage-step">Steps 280–330</div>
+          <h3>Resolving decoding collapse via transparency</h3>
+          <p>Between Steps 280 and 312, <code>"??"</code> density surged nearly 30× (8–13 to 276–326 per 10K chars), traced to environment opacity and restrictive sandbox permissions. Rolling back at Step 313 to Step 294 with <code>robot_sdk</code> transparency and vocab ε = 5×10<sup>−8</sup> eliminated recurrence and brought density down ~15× to 22.2 per 10K chars by Step 436.</p>
+        </div>
+        <div class="stage-col">
+          <div class="stage-step">Steps 330–436</div>
+          <h3>Long-horizon pathologies &amp; late-stage scaling</h3>
+          <p>Audits of multi-compaction rollouts surfaced verbatim loops, duplicated headings, unclosed thinking blocks, and compaction tool calls. Pairing segment rebalancing and gated 1:1:5 penalties with ongoing physics patches cut passing-episode defect contamination 29× (6.05% → 0.21%) and sustained OOD scaling through Step 436.</p>
+        </div>
+      </div>
+
+      <!-- Interactive Scaling Curves (Figure 4a & 4b) -->
+      <div class="viz-panel" data-tab-group="scaling-charts">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">OOD Generalization &amp; Multi-Harness Scaling (Figure 4)</h3>
+            <p class="panel-sub">Hover over any checkpoint dot to inspect exact success rates across Steps 0 → 436. Evaluation covers 491 tasks total (183 trained, 308 strictly held-out OOD or unseen-simulator = 62.7% OOD).</p>
+          </div>
+        </div>
+
+        <div class="chart-tabs" role="tablist">
+          <button type="button" class="chart-tab is-active" data-tab="sc-ood">Held-Out OOD Scaling (Fig. 4a)</button>
+          <button type="button" class="chart-tab" data-tab="sc-harness">5-Harness Scaling (Fig. 4b)</button>
+        </div>
+
+        <!-- Tab 1: Figure 4a Held-Out OOD -->
+        <div class="tab-pane is-active" data-pane="sc-ood">
+          <div class="legend-row">
+            <span class="legend-item"><i class="swatch-line" style="background:#3b8047;"></i>LIBERO-Pro (200 OOD)</span>
+            <span class="legend-item"><i class="swatch-line" style="background:#1565d8;"></i>RoboTwin 2.0 (10-task OOD)</span>
+            <span class="legend-item"><i class="swatch-dash" style="border-color:#7c689e;"></i>VLABench (Unseen Sim, Zero-Shot)</span>
+            <span class="legend-item"><i class="swatch-line" style="background:#2e8b82;"></i>LIBERO-10 (Long OOD)</span>
+          </div>
+          <div class="scroll-hint-m">Scroll chart horizontally →</div>
+          <div class="svg-chart-wrap" id="chart-ood-scaling"></div>
+          <p class="footnote">
+            Every curve in Figure 4(a) evaluates tasks strictly excluded from the RL training pool—including LIBERO-Pro (200), LIBERO-10 (10), the 10-task pre-expansion RoboTwin 2.0 holdout, and zero-shot unseen-simulator VLABench (dashed, 50 tasks), which rises from 24.0% at Base to 76.0% at Step 436.
+          </p>
+        </div>
+
+        <!-- Tab 2: Figure 4b Multi-Harness -->
+        <div class="tab-pane" data-pane="sc-harness">
+          <div class="legend-row">
+            <span class="legend-item"><i class="swatch-line" style="background:#3b8047;"></i><code>codex</code> (86.1%)</span>
+            <span class="legend-item"><i class="swatch-line" style="background:#1565d8;"></i><code>kimi_code</code> (84.6%)</span>
+            <span class="legend-item"><i class="swatch-line" style="background:#7c689e;"></i><code>deepseek</code> (77.5%)</span>
+            <span class="legend-item"><i class="swatch-line" style="background:#c28e3a;"></i><code>pi</code> (75.5%)</span>
+            <span class="legend-item"><i class="swatch-line" style="background:#c86d51;"></i><code>opencode</code> (74.9%)</span>
+          </div>
+          <div class="scroll-hint-m">Scroll chart horizontally →</div>
+          <div class="svg-chart-wrap" id="chart-harness-scaling"></div>
+          <p class="footnote">
+            All five coding harnesses improve by +63.1 to +75.1 pp on the 438-task evaluation suite (deterministic round-robin assignment per task; across 510K randomly paired training rollouts, cumulative five-harness spread is &lt;2.5 pp: 51.3%–53.7%).
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 05: SIMULATION BENCHMARKS & ABLATIONS
+       ====================================================================== -->
+  <section class="section" data-sec="benchmarks">
+    <span class="anchor-offset" id="benchmarks"></span>
+    <div class="wrap">
+      <div class="sec-header">
+        <p class="sec-eyebrow">05 · Simulation Evaluation</p>
+        <h2 class="sec-title">Multi-Simulator Performance &amp; Unseen Transfer</h2>
+        <p class="sec-lead">
+          Evaluated across <strong>491 tasks in 8 suites</strong> (5 fixed seeds per task across all five harnesses at <code>medium</code> effort, 250K output-token cap). <strong><span class="eta-sym">η<sub>0</sub></span>-RL</strong> outperforms every baseline on both standard suites and unseen simulators, more than doubling the strongest baseline on RoboCasa (60.9% vs. 28.9%) and bimanual RoboTwin 2.0 (66.0% vs. 17.2%), and reaching 76.0% on unseen VLABench (vs. ≤24.0% for all baselines).
+        </p>
+      </div>
+
+      <!-- Panel 1: Main Benchmark Comparison (Interactive Dynamic Chart + Table 1) -->
+      <div class="viz-panel" id="mb-panel" data-tab-group="main-bench">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">Main Benchmark Comparison (Table 1)</h3>
+            <p class="panel-sub">Click legend chips to filter models, switch metric modes, or hover bars and table rows to cross-highlight.</p>
+          </div>
+          <span class="panel-meta">5 Seeds / Task · 250K Token Cap</span>
+        </div>
+
+        <div class="mb-toolbar">
+          <div class="chart-tabs" role="tablist" style="margin-bottom:0; border-bottom:none;">
+            <button type="button" class="chart-tab is-active" data-tab="mb-std">Standard Suites</button>
+            <button type="button" class="chart-tab" data-tab="mb-unseen">Unseen Benchmarks (Zero-Shot)</button>
+            <button type="button" class="chart-tab" data-tab="mb-all">All 8 Suites</button>
+            <button type="button" class="chart-tab" data-tab="mb-slope">OOD Perturbation Slope</button>
+          </div>
+          <div class="mb-mode-switch" id="mb-mode-switch" role="group" aria-label="Chart metric mode">
+            <button type="button" class="mb-mode-btn is-active" data-mb-metric="abs">Success %</button>
+            <button type="button" class="mb-mode-btn" data-mb-metric="delta">Δ vs. Base</button>
+          </div>
+        </div>
+
+        <!-- Dynamic Bar Stage (Standard / Unseen / All 8) -->
+        <div class="mb-bar-wrap" id="mb-bar-wrap">
+          <div class="mb-controls-row">
+            <div class="legend-row mb-legend" id="mb-legend" role="group" aria-label="Toggle models">
+              <button type="button" class="legend-chip is-on" data-series="base"><i class="swatch" style="background:var(--series-base);"></i>Qwen Base</button>
+              <button type="button" class="legend-chip is-on" data-series="pear"><i class="swatch" style="background:var(--series-peer);"></i>PEAR</button>
+              <button type="button" class="legend-chip is-on" data-series="neso"><i class="swatch" style="background:var(--series-med);"></i>Neso-27B</button>
+              <button type="button" class="legend-chip is-on is-ours-chip" data-series="ours"><i class="swatch" style="background:var(--ours);"></i><strong><span class="eta-sym">η<sub>0</sub></span>-RL (Ours)</strong></button>
+            </div>
+            <span class="mb-live-readout" id="mb-live-readout">Mean across 3 suites: <strong>71.3%</strong> (+31.9 pp avg margin)</span>
+          </div>
+
+          <div class="scroll-hint-m mb-scroll-hint" id="mb-scroll-hint">Scroll chart horizontally →</div>
+          <div class="vbar-chart mb-vbar-chart" id="mb-vbar-chart">
+            <div class="vbar-grid" id="mb-vbar-grid"></div>
+            <div class="vbar-labels" id="mb-vbar-labels"></div>
+          </div>
+        </div>
+
+        <!-- Sub-Tab: OOD Slope Chart (Animated Draw) -->
+        <div class="mb-slope-wrap" id="mb-slope-wrap" style="display:none;">
+          <div class="svg-chart-wrap" id="chart-ood-slope"></div>
+          <p class="footnote">
+            <strong>Perturbation resilience:</strong> Under LIBERO-Pro's 5 perturbation axes (language, position swap, object replacement, goal rewrite, scene layout), specialist VLA π<sub>0.5</sub> falls by 43.9 pp (96.9% → 53.0%), whereas <span class="eta-sym">η<sub>0</sub></span>-RL retains 94.5% of its standard score (87.0% → 82.2%, −4.8 pp).
+          </p>
+        </div>
+
+        <!-- Booktabs Table 1 (Cross-linked on hover) -->
+        <div class="table-wrap">
+          <div class="table-scroll-hint">Scroll table horizontally →</div>
+          <table class="acad-table mb-table" id="mb-table">
+            <thead>
+              <tr class="group-row">
+                <th></th>
+                <th colspan="3">Standard Suites</th>
+                <th colspan="5">Unseen Benchmarks (Zero Training Overlap)</th>
+              </tr>
+              <tr>
+                <th>Model</th>
+                <th class="num" data-bench="libero">LIBERO</th>
+                <th class="num" data-bench="robocasa">RoboCasa</th>
+                <th class="num" data-bench="robotwin">RoboTwin</th>
+                <th class="num" data-bench="liberopro">LIBERO-Pro</th>
+                <th class="num" data-bench="pickup">Pick-up</th>
+                <th class="num" data-bench="bowls">Stack Bowls</th>
+                <th class="num" data-bench="solveeq">Solve Eq.</th>
+                <th class="num" data-bench="vlabench">VLABench</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-series="base">
+                <td>Qwen Base</td>
+                <td class="num" data-bench="libero">9.7%</td>
+                <td class="num" data-bench="robocasa">8.2%</td>
+                <td class="num" data-bench="robotwin">14.5%</td>
+                <td class="num" data-bench="liberopro">8.8%</td>
+                <td class="num" data-bench="pickup">26.7%</td>
+                <td class="num" data-bench="bowls">0.0%</td>
+                <td class="num" data-bench="solveeq">0.0%</td>
+                <td class="num" data-bench="vlabench">24.0%</td>
+              </tr>
+              <tr data-series="pear">
+                <td>PEAR</td>
+                <td class="num" data-bench="libero">72.0%</td>
+                <td class="num" data-bench="robocasa">25.1%</td>
+                <td class="num" data-bench="robotwin">17.2%</td>
+                <td class="num" data-bench="liberopro">61.5%</td>
+                <td class="num" data-bench="pickup">39.9%</td>
+                <td class="num" data-bench="bowls">0.7%</td>
+                <td class="num" data-bench="solveeq">12.2%</td>
+                <td class="num" data-bench="vlabench">17.2%</td>
+              </tr>
+              <tr data-series="neso">
+                <td>Neso-27B</td>
+                <td class="num" data-bench="libero">26.5%</td>
+                <td class="num" data-bench="robocasa">28.9%</td>
+                <td class="num" data-bench="robotwin">10.8%</td>
+                <td class="num" data-bench="liberopro">23.9%</td>
+                <td class="num" data-bench="pickup">60.0%</td>
+                <td class="num" data-bench="bowls">4.0%</td>
+                <td class="num" data-bench="solveeq">11.3%</td>
+                <td class="num" data-bench="vlabench">3.6%</td>
+              </tr>
+              <tr class="row-ours" data-series="ours">
+                <td><span class="eta-sym">η<sub>0</sub></span>-RL (Ours)</td>
+                <td class="num" data-bench="libero">87.0%</td>
+                <td class="num" data-bench="robocasa">60.9%</td>
+                <td class="num" data-bench="robotwin">66.0%</td>
+                <td class="num" data-bench="liberopro">82.2%</td>
+                <td class="num" data-bench="pickup">69.3%</td>
+                <td class="num" data-bench="bowls">28.7%</td>
+                <td class="num" data-bench="solveeq">21.3%</td>
+                <td class="num" data-bench="vlabench">76.0%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="footnote">
+          Suite sizes: LIBERO (40), RoboCasa (47), RoboTwin 2.0 (50), LIBERO-Pro (200), RoboDojo (3: Pick-up, Stack Bowls, Solve Equation), and VLABench (50 official 5-Track groups × 5 episodes). PEAR and Neso-27B run in their train-native harnesses under matched 5-seed, 250K-token budgets; even under <em>Raw Prompt</em> without verifier files, <span class="eta-sym">η<sub>0</sub></span>-RL still beats every baseline on every benchmark.
+        </p>
+      </div>
+
+      <!-- Panel 2: Prompt & Verifier Ablation + LIBERO-Pro Axes -->
+      <div class="viz-panel" data-tab-group="ablation-tabs">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">Prompt Disambiguation, Verifier Ablations &amp; LIBERO-Pro Breakdown</h3>
+            <p class="panel-sub">Strictly paired across 438 multi-simulator tasks (2,190 episodes/arm) plus zero-shot RoboDojo.</p>
+          </div>
+          <span class="panel-meta">Figure 5 &amp; Table 6</span>
+        </div>
+
+        <div class="chart-tabs" role="tablist">
+          <button type="button" class="chart-tab is-active" data-tab="ab-arms">Raw vs. Audited vs. Criteria</button>
+          <button type="button" class="chart-tab" data-tab="ab-axes">LIBERO-Pro 5 Perturbation Axes</button>
+        </div>
+
+        <div class="tab-pane is-active" data-pane="ab-arms">
+          <div class="legend-row">
+            <span class="legend-item"><i class="swatch" style="background:var(--series-base);"></i>Raw Prompt (68.2% overall)</span>
+            <span class="legend-item"><i class="swatch" style="background:var(--ours-light);"></i>Audited Prompt, verifiers hidden (79.7%, +11.5 pp)</span>
+            <span class="legend-item"><i class="swatch" style="background:var(--ours);"></i>Audited + Criteria (79.3%, −0.5 pp)</span>
+          </div>
+
+          <div class="vbar-chart">
+            <div class="vbar-grid">
+              <div class="vbar-hline" style="bottom:0%;"><span>0%</span></div>
+              <div class="vbar-hline" style="bottom:25%;"><span>25%</span></div>
+              <div class="vbar-hline" style="bottom:50%;"><span>50%</span></div>
+              <div class="vbar-hline" style="bottom:75%;"><span>75%</span></div>
+              <div class="vbar-hline" style="bottom:100%;"><span>100%</span></div>
+
+              <div class="vbar-group">
+                <div class="vbar-bars">
+                  <div class="vbar-col" data-tip-title="LIBERO-40 · Raw Prompt" data-tip-body="84.5%"><span class="vbar-val">84.5</span><div class="vbar-bar is-base" style="height:84.5%;"></div></div>
+                  <div class="vbar-col" data-tip-title="LIBERO-40 · Audited Prompt" data-tip-body="85.0% (verifiers hidden)"><span class="vbar-val">85.0</span><div class="vbar-bar is-ours-light" style="height:85.0%;"></div></div>
+                  <div class="vbar-col is-ours" data-tip-title="LIBERO-40 · Audited + Criteria" data-tip-body="87.0%"><span class="vbar-val">87.0</span><div class="vbar-bar is-ours" style="height:87.0%;"></div></div>
+                </div>
+              </div>
+
+              <div class="vbar-group">
+                <div class="vbar-bars">
+                  <div class="vbar-col" data-tip-title="LIBERO-90 · Raw Prompt" data-tip-body="65.8%"><span class="vbar-val">65.8</span><div class="vbar-bar is-base" style="height:65.8%;"></div></div>
+                  <div class="vbar-col" data-tip-title="LIBERO-90 · Audited Prompt" data-tip-body="87.3% (+21.5 pp, verifiers hidden)"><span class="vbar-val">87.3</span><div class="vbar-bar is-ours-light" style="height:87.3%;"></div></div>
+                  <div class="vbar-col is-ours" data-tip-title="LIBERO-90 · Audited + Criteria" data-tip-body="86.9%"><span class="vbar-val">86.9</span><div class="vbar-bar is-ours" style="height:86.9%;"></div></div>
+                </div>
+              </div>
+
+              <div class="vbar-group">
+                <div class="vbar-bars">
+                  <div class="vbar-col" data-tip-title="LIBERO-Pro · Raw Prompt" data-tip-body="77.9% (200 unseen tasks)"><span class="vbar-val">77.9</span><div class="vbar-bar is-base" style="height:77.9%;"></div></div>
+                  <div class="vbar-col" data-tip-title="LIBERO-Pro · Audited Prompt" data-tip-body="82.1% (verifiers hidden)"><span class="vbar-val">82.1</span><div class="vbar-bar is-ours-light" style="height:82.1%;"></div></div>
+                  <div class="vbar-col is-ours" data-tip-title="LIBERO-Pro · Audited + Criteria" data-tip-body="82.2%"><span class="vbar-val">82.2</span><div class="vbar-bar is-ours" style="height:82.2%;"></div></div>
+                </div>
+              </div>
+
+              <div class="vbar-group">
+                <div class="vbar-bars">
+                  <div class="vbar-col" data-tip-title="RoboCasa · Raw Prompt" data-tip-body="47.7% (still beats all baselines)"><span class="vbar-val">47.7</span><div class="vbar-bar is-base" style="height:47.7%;"></div></div>
+                  <div class="vbar-col" data-tip-title="RoboCasa · Audited Prompt" data-tip-body="63.4% (verifiers hidden)"><span class="vbar-val">63.4</span><div class="vbar-bar is-ours-light" style="height:63.4%;"></div></div>
+                  <div class="vbar-col is-ours" data-tip-title="RoboCasa · Audited + Criteria" data-tip-body="60.9%"><span class="vbar-val">60.9</span><div class="vbar-bar is-ours" style="height:60.9%;"></div></div>
+                </div>
+              </div>
+
+              <div class="vbar-group">
+                <div class="vbar-bars">
+                  <div class="vbar-col" data-tip-title="RoboTwin 2.0 · Raw Prompt" data-tip-body="44.6% (still 2.6× PEAR)"><span class="vbar-val">44.6</span><div class="vbar-bar is-base" style="height:44.6%;"></div></div>
+                  <div class="vbar-col" data-tip-title="RoboTwin 2.0 · Audited Prompt" data-tip-body="69.6% (verifiers hidden)"><span class="vbar-val">69.6</span><div class="vbar-bar is-ours-light" style="height:69.6%;"></div></div>
+                  <div class="vbar-col is-ours" data-tip-title="RoboTwin 2.0 · Audited + Criteria" data-tip-body="66.0%"><span class="vbar-val">66.0</span><div class="vbar-bar is-ours" style="height:66.0%;"></div></div>
+                </div>
+              </div>
+
+              <div class="vbar-group">
+                <div class="vbar-bars">
+                  <div class="vbar-col" data-tip-title="RoboDojo Pick-up · Raw" data-tip-body="64.0%"><span class="vbar-val">64.0</span><div class="vbar-bar is-base" style="height:64.0%;"></div></div>
+                  <div class="vbar-col" data-tip-title="RoboDojo Pick-up · Audited" data-tip-body="66.7%"><span class="vbar-val">66.7</span><div class="vbar-bar is-ours-light" style="height:66.7%;"></div></div>
+                  <div class="vbar-col is-ours" data-tip-title="RoboDojo Pick-up · Criteria" data-tip-body="69.3%"><span class="vbar-val">69.3</span><div class="vbar-bar is-ours" style="height:69.3%;"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="vbar-labels">
+              <div class="vbar-lbl">LIBERO-40<small>40 tasks</small></div>
+              <div class="vbar-lbl">LIBERO-90<small>90 tasks</small></div>
+              <div class="vbar-lbl">LIBERO-Pro<small>200 OOD</small></div>
+              <div class="vbar-lbl">RoboCasa<small>47 tasks</small></div>
+              <div class="vbar-lbl">RoboTwin<small>50 tasks</small></div>
+              <div class="vbar-lbl">Dojo Pick-up<small>Unseen sim</small></div>
+            </div>
+          </div>
+          <p class="footnote">
+            <em>Audited Prompt</em> (all verifier files hidden) performs on par with <em>Audited + Criteria</em> (79.7% vs. 79.3%, −0.5 pp), whereas reverting to <em>Raw Prompt</em> drops overall pass rate by 11.5 pp. Auditing 49 prompt-sensitive tasks attributes 85.7% of these gaps to missing physical conventions or thresholds, with 85.0% of failures ending in <em>believed-done</em> submissions.
+          </p>
+        </div>
+
+        <div class="tab-pane" data-pane="ab-axes">
+          <div class="hbar-list">
+            <div class="hbar-row">
+              <div class="hbar-name">Language (<code>lan</code>)<span class="hbar-sub">40 OOD tasks · Raw 84.0%</span></div>
+              <div class="hbar-track is-tall" data-tip-title="LIBERO-Pro · Language" data-tip-body="88.0% Audited+Criteria · 87.5% Audited · 84.0% Raw"><div class="hbar-fill is-ours" style="width:88.0%;"></div></div>
+              <div class="hbar-val">88.0%</div>
+            </div>
+            <div class="hbar-row">
+              <div class="hbar-name">Scene Layout (<code>layout</code>)<span class="hbar-sub">40 OOD tasks · Raw 82.5%</span></div>
+              <div class="hbar-track is-tall" data-tip-title="LIBERO-Pro · Layout" data-tip-body="86.0% Audited+Criteria · 85.0% Audited · 82.5% Raw"><div class="hbar-fill is-ours" style="width:86.0%;"></div></div>
+              <div class="hbar-val">86.0%</div>
+            </div>
+            <div class="hbar-row">
+              <div class="hbar-name">Position Swap (<code>swap</code>)<span class="hbar-sub">40 OOD tasks · Raw 79.5%</span></div>
+              <div class="hbar-track is-tall" data-tip-title="LIBERO-Pro · Position Swap" data-tip-body="84.0% Audited+Criteria · 86.0% Audited · 79.5% Raw"><div class="hbar-fill is-ours" style="width:84.0%;"></div></div>
+              <div class="hbar-val">84.0%</div>
+            </div>
+            <div class="hbar-row">
+              <div class="hbar-name">Goal Rewrite (<code>task</code>)<span class="hbar-sub">40 OOD tasks · Raw 69.8%</span></div>
+              <div class="hbar-track is-tall" data-tip-title="LIBERO-Pro · Task Goal" data-tip-body="77.5% Audited+Criteria · 76.5% Audited · 69.8% Raw"><div class="hbar-fill is-ours-light" style="width:77.5%;"></div></div>
+              <div class="hbar-val">77.5%</div>
+            </div>
+            <div class="hbar-row">
+              <div class="hbar-name">Object Replace (<code>object</code>)<span class="hbar-sub">40 OOD tasks · Raw 73.5%</span></div>
+              <div class="hbar-track is-tall" data-tip-title="LIBERO-Pro · Object Replace" data-tip-body="75.5% Audited+Criteria · 75.5% Audited · 73.5% Raw"><div class="hbar-fill is-ours-light" style="width:75.5%;"></div></div>
+              <div class="hbar-val">75.5%</div>
+            </div>
+            <div class="hbar-row is-ours-row">
+              <div class="hbar-name">LIBERO-Pro Total<span class="hbar-sub">200 OOD tasks · Raw 77.9%</span></div>
+              <div class="hbar-track is-tall" data-tip-title="LIBERO-Pro Total" data-tip-body="82.2% Audited+Criteria · 82.1% Audited · 77.9% Raw"><div class="hbar-fill is-ours" style="width:82.2%;"></div></div>
+              <div class="hbar-val">82.2%</div>
+            </div>
+          </div>
+          <p class="footnote">Per-suite breakdown on LIBERO-Pro (50 tasks each): <code>libero_spatial</code> 97.2%, <code>libero_object</code> 96.8%, <code>libero_goal</code> 74.4%, and long-horizon <code>libero_10</code> (Pro-10) 60.4%.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 06: GENERAL CAPABILITY AUDIT (TABLE 2 WITH INLINE GAIN BARS)
+       ====================================================================== -->
+  <section class="section section-tinted" data-sec="general">
+    <span class="anchor-offset" id="general"></span>
+    <div class="wrap">
+      <div class="sec-header">
+        <p class="sec-eyebrow">06 · General Capabilities</p>
+        <h2 class="sec-title">Retaining and Improving General Capabilities</h2>
+        <p class="sec-lead">
+          Embodied RL improves over <code>Qwen Base</code> across all seven general multimodal and coding benchmarks (17,046 samples), lifting the average from 74.17% to 75.44% (+1.26 pp) with the largest gains on spatial suites (ERQA +2.75 pp, BLINK +2.00 pp, 3DSRBench +1.83 pp) alongside LiveCodeBench v6 (+0.47 pp).
+        </p>
+      </div>
+
+      <div class="viz-panel">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">General Spatial, Visual &amp; Coding Benchmarks (Table 2)</h3>
+            <p class="panel-sub"><code>Qwen3.8-27B Base</code> vs. <strong><span class="eta-sym">η<sub>0</sub></span>-RL</strong> across 17,046 samples, with inline Δ (pp) gain bars (zero general-domain replay data mixed into RL).</p>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-top: 6px;">
+          <div class="table-scroll-hint">Scroll table horizontally →</div>
+          <table class="acad-table">
+            <thead>
+              <tr>
+                <th>Benchmark (Metric)</th>
+                <th class="num">Samples</th>
+                <th class="num">Qwen Base (%)</th>
+                <th class="num col-ours"><span class="eta-sym">η<sub>0</sub></span>-RL (%)</th>
+                <th style="width:200px;">Δ (pp) over Base</th>
+              </tr>
+            </thead>
+            <tbody class="hbar-list" style="display:table-row-group;">
+              <tr>
+                <td><strong>ERQA</strong> <span style="color:var(--mute);font-size:12.5px;">(acc)</span></td>
+                <td class="num">400</td>
+                <td class="num">64.50</td>
+                <td class="num col-ours">67.25</td>
+                <td><div class="inline-delta"><span class="inline-delta-track"><span class="hbar-fill is-ours" style="width:100%;"></span></span><span class="val-ours">+2.75</span></div></td>
+              </tr>
+              <tr>
+                <td><strong>BLINK</strong> <span style="color:var(--mute);font-size:12.5px;">(acc)</span></td>
+                <td class="num">1,901</td>
+                <td class="num">79.54</td>
+                <td class="num col-ours">81.54</td>
+                <td><div class="inline-delta"><span class="inline-delta-track"><span class="hbar-fill is-ours" style="width:72.7%;"></span></span><span class="val-ours">+2.00</span></div></td>
+              </tr>
+              <tr>
+                <td><strong>3DSRBench</strong> <span style="color:var(--mute);font-size:12.5px;">(Circular)</span></td>
+                <td class="num">5,157</td>
+                <td class="num">68.11</td>
+                <td class="num col-ours">69.94</td>
+                <td><div class="inline-delta"><span class="inline-delta-track"><span class="hbar-fill is-ours" style="width:66.5%;"></span></span><span class="val-ours">+1.83</span></div></td>
+              </tr>
+              <tr>
+                <td><strong>VSI-Bench</strong> <span style="color:var(--mute);font-size:12.5px;">(8-cat macro)</span></td>
+                <td class="num">5,130</td>
+                <td class="num">54.36</td>
+                <td class="num col-ours">55.41</td>
+                <td><div class="inline-delta"><span class="inline-delta-track"><span class="hbar-fill is-ours-light" style="width:38.2%;"></span></span><span class="val-ours">+1.05</span></div></td>
+              </tr>
+              <tr>
+                <td><strong>RealWorldQA</strong> <span style="color:var(--mute);font-size:12.5px;">(acc)</span></td>
+                <td class="num">765</td>
+                <td class="num">82.75</td>
+                <td class="num col-ours">83.40</td>
+                <td><div class="inline-delta"><span class="inline-delta-track"><span class="hbar-fill is-ours-light" style="width:23.6%;"></span></span><span class="val-ours">+0.65</span></div></td>
+              </tr>
+              <tr>
+                <td><strong>LiveCodeBench v6</strong> <span style="color:var(--mute);font-size:12.5px;">(<code>pass@1</code>)</span></td>
+                <td class="num">1,055</td>
+                <td class="num">78.96</td>
+                <td class="num col-ours">79.43</td>
+                <td><div class="inline-delta"><span class="inline-delta-track"><span class="hbar-fill is-ours-light" style="width:17.1%;"></span></span><span class="val-ours">+0.47</span></div></td>
+              </tr>
+              <tr>
+                <td><strong>CV-Bench</strong> <span style="color:var(--mute);font-size:12.5px;">(acc)</span></td>
+                <td class="num">2,638</td>
+                <td class="num">90.98</td>
+                <td class="num col-ours">91.08</td>
+                <td><div class="inline-delta"><span class="inline-delta-track"><span class="hbar-fill is-ours-light" style="width:4.5%;"></span></span><span class="val-ours">+0.10</span></div></td>
+              </tr>
+              <tr class="row-total">
+                <td>7-Bench Mean</td>
+                <td class="num">17,046</td>
+                <td class="num">74.17</td>
+                <td class="num col-ours">75.44</td>
+                <td><div class="inline-delta"><span class="inline-delta-track"><span class="hbar-fill is-ours" style="width:45.8%;"></span></span><span class="val-ours">+1.26</span></div></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="footnote"><em>7-Bench Mean</em> is the unweighted arithmetic average across the seven benchmarks (Δ computed before rounding). Bar widths are scaled proportionally to the maximum gain (+2.75 pp on ERQA).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SECTION 07: RESOURCES, OPENETA FAMILY & CITATION
+       ====================================================================== -->
+  <section class="section" data-sec="citation">
+    <span class="anchor-offset" id="citation"></span>
+    <div class="wrap">
+      <div class="sec-header">
+        <p class="sec-eyebrow">07 · Resources &amp; Citation</p>
+        <h2 class="sec-title">OpenETA Ecosystem &amp; Citation</h2>
+        <p class="sec-lead">
+          <span class="eta-sym">η<sub>0</sub></span>-RL is part of the <strong>OpenETA</strong> embodied agentic research initiative from OpenMOSS and the Shanghai Innovation Institute.
+        </p>
+      </div>
+
+      <div class="action-bar">
+        <a class="btn" href="https://github.com/OpenMOSS/OpenETA-RL" target="_blank" rel="noopener">OpenETA-RL GitHub <span class="btn-arrow">↗</span></a>
+        <a class="btn" href="https://openmoss.ai/OpenETA/" target="_blank" rel="noopener">OpenETA Project Hub <span class="btn-arrow">↗</span></a>
+        <a class="btn" href="https://openmoss.ai/" target="_blank" rel="noopener">OpenMOSS <span class="btn-arrow">↗</span></a>
+        <a class="btn" href="https://arxiv.org/abs/2608.03924" target="_blank" rel="noopener">OpenETA v1 Paper (arXiv) <span class="btn-arrow">↗</span></a>
+      </div>
+
+      <div class="bibtex-box">
+        <button type="button" class="copy-btn" id="copy-bibtex">Copy BibTeX</button>
+        <pre id="bibtex-code">@article{openeta2026eta0rl,
+  title   = {$\eta_0$-RL: Towards General Embodied Intelligence},
+  author  = {{OpenETA Team, OpenMOSS}},
+  journal = {Technical Report},
+  year    = {2026},
+  month   = {December},
+  url     = {https://openmoss.ai/OpenETA-RL/}
+}</pre>
+      </div>
+
+      <h3 class="sub-title">Key References</h3>
+      <ol class="ref-list">
+        <li>
+          Yitong Chen, Zezheng Huai, Sixian Li, Yubang Wang, Haozhe Zhang, Yifei Zhang, Hechang Chen, Jingjing Gong, Yu-Gang Jiang, Xipeng Qiu.
+          <span class="ref-work">ETA: A New Agentic Paradigm for Embodied Tasks.</span> arXiv:2608.03924, 2026.
+          <span class="ref-links"><a href="https://arxiv.org/abs/2608.03924" target="_blank" rel="noopener">[arXiv]</a> <a href="https://openmoss.ai/OpenETA/" target="_blank" rel="noopener">[Project Page]</a></span>
+        </li>
+        <li>
+          Bo Liu, Yifeng Zhu, Chongkai Gao, Yihao Feng, Qiang Liu, Yuke Zhu, Peter Stone.
+          <span class="ref-work">LIBERO: Benchmarking Knowledge Transfer for Lifelong Robot Learning.</span> NeurIPS, 2023.
+        </li>
+        <li>
+          Xueyang Zhou, Yangming Xu, Guiyao Tie, Yongchao Chen, Guowen Zhang, Duanfeng Chu, Pan Zhou, Lichao Sun.
+          <span class="ref-work">LIBERO-PRO: Towards Robust and Fair Evaluation of Vision-Language-Action Models Beyond Memorization.</span> 2025.
+        </li>
+        <li>
+          Soroush Nasiriany, Abhiram Maddukuri, Lance Zhang, Adeet Parikh, Aaron Lo, Abhishek Joshi, Ajay Mandlekar, Yuke Zhu.
+          <span class="ref-work">RoboCasa: Large-Scale Simulation of Household Tasks for Generalist Robots.</span> RSS, 2024.
+        </li>
+        <li>
+          Shiduo Zhang, Zhe Xu, Peiju Liu, Xiaopeng Yu, Yuan Li, Qinghui Gao, Zhaoye Fei, Zhangyue Yin, Zuxuan Wu, Yu-Gang Jiang, Xipeng Qiu.
+          <span class="ref-work">VLABench: A Large-Scale Benchmark for Language-Conditioned Robotics Manipulation with Long-Horizon Reasoning Tasks.</span> 2024.
+        </li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<!-- ========================================================================
+     FOOTER
+     ======================================================================== -->
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <strong><span class="eta-sym">η<sub>0</sub></span>-RL · OpenETA</strong> &nbsp;·&nbsp; General Robot-Use Agents &nbsp;·&nbsp; OpenMOSS &amp; Shanghai Innovation Institute
+    </div>
+    <div class="footer-links">
+      <a href="https://github.com/OpenMOSS/OpenETA-RL" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://openmoss.ai/OpenETA/" target="_blank" rel="noopener">OpenETA Hub</a>
+      <a href="https://openmoss.ai/" target="_blank" rel="noopener">OpenMOSS</a>
+      <a href="#top">Back to Top ↑</a>
+    </div>
+  </div>
+</footer>
+
+<!-- Floating Tooltip & Lightbox Modal -->
+<div class="eta-tooltip" id="eta-tooltip" role="tooltip"><strong></strong><span></span></div>
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image zoom viewer">
+  <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close image viewer">×</button>
+  <div class="lightbox-inner">
+    <img id="lightbox-img" alt="">
+    <div class="lightbox-cap" id="lightbox-cap"></div>
+  </div>
+</div>
+
+<script src="static/js/eta0-rl.js"></script>
+</body>
+</html>
