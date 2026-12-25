@@ -13,7 +13,7 @@
   <meta property="og:image" content="https://openmoss.ai/OpenETA-RL/static/images/reel/mascot.jpg">
   <meta property="og:type" content="website">
   <link rel="icon" type="image/png" href="static/images/favicon.png">
-  <link rel="stylesheet" href="static/css/eta0-rl.css?v=2">
+  <link rel="stylesheet" href="static/css/eta0-rl.css?v=3">
 </head>
 <body id="top">
 
@@ -75,7 +75,8 @@
       <p class="hero-authors"><span>OpenETA Team</span> &nbsp;·&nbsp; OpenMOSS &nbsp;·&nbsp; Shanghai Innovation Institute</p>
 
       <div class="action-bar">
-        <a class="btn btn-primary" href="#real-world">Watch Real-World Demos <span class="btn-arrow">↓</span></a>
+        <a class="btn btn-primary" href="#launch-film" id="cta-watch-film">Watch Launch Film <span class="btn-arrow">▶</span></a>
+        <a class="btn" href="#real-world">Real-World Demos <span class="btn-arrow">↓</span></a>
         <a class="btn" href="#benchmarks">Simulation Benchmarks</a>
         <a class="btn" href="https://github.com/OpenMOSS/OpenETA-RL" target="_blank" rel="noopener">Code (GitHub) <span class="btn-arrow">↗</span></a>
         <a class="btn" href="https://openmoss.ai/OpenETA/" target="_blank" rel="noopener">OpenETA Hub <span class="btn-arrow">↗</span></a>
@@ -111,6 +112,34 @@
           </dd>
         </div>
       </dl>
+
+      <!-- Official Launch Film Showcase (1080p Bilingual EN / 中文) -->
+      <div class="launch-film-card" id="launch-film">
+        <div class="launch-film-head">
+          <div class="launch-film-meta">
+            <span class="launch-film-kicker">LAUNCH FILM · 1:52 · 1080p</span>
+            <h2 class="launch-film-title"><span class="eta-sym">η<sub>0</sub></span>-RL: A General Robot-Use Agent Trained Entirely in Simulation</h2>
+          </div>
+          <div class="launch-lang-switch" id="launch-lang-switch" role="tablist" aria-label="Launch film language">
+            <button type="button" class="launch-lang-btn is-active" data-lang="en" role="tab" aria-selected="true">English</button>
+            <button type="button" class="launch-lang-btn" data-lang="zh" role="tab" aria-selected="false">中文</button>
+          </div>
+        </div>
+        <div class="launch-film-stage">
+          <video id="launch-video" controls playsinline preload="metadata" poster="static/images/launch/cover-en.jpg" src="static/videos/launch/eta0-rl-launch-en.mp4"></video>
+          <button type="button" class="launch-play-overlay" id="launch-play-overlay" aria-label="Play Launch Film">
+            <span class="launch-play-cta">
+              <span class="launch-play-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.14-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/></svg>
+              </span>
+              <span id="launch-play-pill">Watch Launch Film · 1:52 · Sound On</span>
+            </span>
+          </button>
+        </div>
+        <p class="launch-film-foot" id="launch-film-foot">
+          Highlights zero-shot real-robot transfer on Franka FR3 and unseen dual-arm AgileX PiPER, autonomous physical telemetry debugging, and 436-step multi-simulator RLVR with zero human demonstrations.
+        </p>
+      </div>
     </div>
   </div>
 
@@ -1152,6 +1181,6 @@
   </div>
 </div>
 
-<script src="static/js/eta0-rl.js?v=2"></script>
+<script src="static/js/eta0-rl.js?v=3"></script>
 </body>
 </html>

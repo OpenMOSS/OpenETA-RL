@@ -671,6 +671,196 @@ img, video, svg {
   color: var(--mute);
 }
 
+/* Official Launch Film Showcase Card (Hero Centerpiece) */
+.launch-film-card {
+  margin-top: 34px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 2px 12px rgba(28, 29, 26, 0.04);
+  scroll-margin-top: calc(var(--nav-h) + 20px);
+}
+
+.launch-film-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-elevated);
+}
+
+.launch-film-meta {
+  min-width: 0;
+}
+
+.launch-film-kicker {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--brand);
+  margin-bottom: 2px;
+}
+
+.launch-film-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.launch-lang-switch {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  background: var(--bg-soft);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+}
+
+.launch-lang-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.launch-lang-btn:hover {
+  color: var(--ink);
+}
+
+.launch-lang-btn.is-active {
+  background: var(--bg-elevated);
+  color: var(--brand);
+  box-shadow: 0 1px 2px rgba(28, 29, 26, 0.08);
+}
+
+.launch-film-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #121311;
+}
+
+.launch-film-stage video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: #121311;
+}
+
+.launch-play-overlay {
+  position: absolute;
+  inset: 0 0 54px 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 16px 34px;
+  cursor: pointer;
+  transition: opacity 220ms ease;
+}
+
+.launch-play-overlay.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.launch-play-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 20px 10px 15px;
+  border-radius: 999px;
+  background: rgba(21, 101, 216, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, border-color 150ms ease;
+}
+
+.launch-play-overlay:hover .launch-play-cta {
+  transform: translateY(-1px) scale(1.025);
+  background: var(--brand-hover);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.launch-play-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 2px;
+  flex-shrink: 0;
+}
+
+.launch-film-foot {
+  margin: 0;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--mute);
+  background: var(--bg-elevated);
+}
+
+@media (max-width: 640px) {
+  .launch-film-card {
+    margin-top: 26px;
+  }
+  .launch-film-head {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .launch-film-title {
+    font-size: 14.5px;
+  }
+  .launch-play-overlay {
+    inset: 0 0 42px 0;
+    padding: 0 12px 10px;
+  }
+  .launch-play-cta {
+    padding: 6px 13px 6px 10px;
+    font-size: 11.5px;
+    gap: 6px;
+  }
+  .launch-play-icon {
+    width: 19px;
+    height: 19px;
+  }
+  .launch-play-icon svg {
+    width: 12px;
+    height: 12px;
+  }
+  .launch-film-foot {
+    padding: 10px 14px;
+    font-size: 12.5px;
+  }
+}
+
 /* ==========================================================================
    Content Sections & Alternating Bands
    ========================================================================== */

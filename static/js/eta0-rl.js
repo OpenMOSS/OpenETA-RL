@@ -138,6 +138,107 @@
   });
 
   /* ------------------------------------------------------------------------
+     4b. Official Launch Film Showcase (EN / 中文 Switcher & Playback Sync)
+     ------------------------------------------------------------------------ */
+  const LAUNCH_FILMS = {
+    en: {
+      video: 'static/videos/launch/eta0-rl-launch-en.mp4',
+      poster: 'static/images/launch/cover-en.jpg',
+      pill: 'Watch Launch Film · 1:52 · Sound On',
+      foot: 'Highlights zero-shot real-robot transfer on Franka FR3 and unseen dual-arm AgileX PiPER, autonomous physical telemetry debugging, and 436-step multi-simulator RLVR with zero human demonstrations.',
+    },
+    zh: {
+      video: 'static/videos/launch/eta0-rl-launch-zh.mp4',
+      poster: 'static/images/launch/cover-zh.jpg',
+      pill: '播放中文宣传片 · 1:52 · 带原声',
+      foot: '展示零样本迁移至 Franka FR3 与未见双臂 AgileX PiPER 真机、自主物理遥测调试，以及 0 人工示教下 436 步多仿真器 RLVR 扩展。',
+    },
+  };
+
+  const launchVideo = document.getElementById('launch-video');
+  const launchPlayOverlay = document.getElementById('launch-play-overlay');
+  const launchPlayPill = document.getElementById('launch-play-pill');
+  const launchFilmFoot = document.getElementById('launch-film-foot');
+  const launchLangSwitch = document.getElementById('launch-lang-switch');
+  const ctaWatchFilm = document.getElementById('cta-watch-film');
+  let activeLaunchLang = 'en';
+
+  if (launchVideo) {
+    const syncLaunchOverlay = () => {
+      if (!launchPlayOverlay) return;
+      const shouldHide = !launchVideo.paused || launchVideo.currentTime > 0.05;
+      launchPlayOverlay.classList.toggle('is-hidden', shouldHide && !launchVideo.ended);
+    };
+
+    if (launchPlayOverlay) {
+      launchPlayOverlay.addEventListener('click', () => {
+        launchVideo.play().catch(() => {});
+      });
+    }
+
+    launchVideo.addEventListener('play', () => {
+      syncLaunchOverlay();
+      const rv = document.getElementById('reel-video');
+      if (rv && !rv.paused) rv.pause();
+    });
+    launchVideo.addEventListener('playing', syncLaunchOverlay);
+    launchVideo.addEventListener('seeked', syncLaunchOverlay);
+    launchVideo.addEventListener('ended', () => {
+      if (launchPlayOverlay) launchPlayOverlay.classList.remove('is-hidden');
+    });
+
+    if (launchLangSwitch) {
+      launchLangSwitch.querySelectorAll('.launch-lang-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const lang = btn.dataset.lang;
+          if (!LAUNCH_FILMS[lang] || lang === activeLaunchLang) return;
+          activeLaunchLang = lang;
+          const cfg = LAUNCH_FILMS[lang];
+          const wasPlaying = !launchVideo.paused && !launchVideo.ended;
+          const prevTime = launchVideo.currentTime || 0;
+
+          launchLangSwitch.querySelectorAll('.launch-lang-btn').forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-selected', String(on));
+          });
+          if (launchPlayPill) launchPlayPill.textContent = cfg.pill;
+          if (launchFilmFoot) launchFilmFoot.textContent = cfg.foot;
+
+          launchVideo.poster = cfg.poster;
+          launchVideo.src = cfg.video;
+          launchVideo.load();
+
+          if (prevTime > 0.1 || wasPlaying) {
+            const onMeta = () => {
+              if (prevTime > 0.1 && Number.isFinite(launchVideo.duration)) {
+                launchVideo.currentTime = Math.min(prevTime, Math.max(0, launchVideo.duration - 0.5));
+              }
+              if (wasPlaying) launchVideo.play().catch(() => {});
+              syncLaunchOverlay();
+            };
+            launchVideo.addEventListener('loadedmetadata', onMeta, { once: true });
+          } else if (launchPlayOverlay) {
+            launchPlayOverlay.classList.remove('is-hidden');
+          }
+        });
+      });
+    }
+
+    if (ctaWatchFilm) {
+      ctaWatchFilm.addEventListener('click', (e) => {
+        const card = document.getElementById('launch-film');
+        if (!card) return;
+        e.preventDefault();
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (launchVideo.paused) {
+          launchVideo.play().catch(() => {});
+        }
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------------
      5. Interactive Real-Robot Video Reel (7 Franka + 3 Dual-Arm PiPER Videos)
      ------------------------------------------------------------------------ */
   const REEL_PLATFORMS = {
@@ -380,7 +481,10 @@
       if (reelVideo.paused) reelVideo.play().catch(() => {});
       else reelVideo.pause();
     });
-    reelVideo.addEventListener('play', updatePlayButton);
+    reelVideo.addEventListener('play', () => {
+      updatePlayButton();
+      if (launchVideo && !launchVideo.paused) launchVideo.pause();
+    });
     reelVideo.addEventListener('pause', updatePlayButton);
     reelVideo.addEventListener('loadedmetadata', syncReelProgress);
     reelVideo.addEventListener('durationchange', syncReelProgress);
