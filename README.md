@@ -4,6 +4,7 @@
 
 <p>
   <a href="https://openmoss.ai/OpenETA-RL/"><img src="https://img.shields.io/badge/Project%20Page-openmoss.ai%2FOpenETA--RL-487AB0?style=flat-square" alt="Project Page"></a>
+  <a href="https://huggingface.co/OpenMOSS-Team/ETA-RL-27B"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Model-ETA--RL--27B-FFD21E?style=flat-square" alt="Hugging Face Model"></a>
   <a href="https://arxiv.org/abs/2608.03924"><img src="https://img.shields.io/badge/Prior%20Work%20(OpenETA)-arXiv%3A2608.03924-B31B1B?style=flat-square" alt="OpenETA arXiv"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-2E7D32?style=flat-square" alt="Apache 2.0 License"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square" alt="Python 3.10+">
@@ -38,6 +39,8 @@ https://github.com/user-attachments/assets/fdc116ea-d8f8-4da2-8d54-84f30caa7820
 Building embodied agents that generalize reliably across tasks, environments, and robots has long centered on specialist policies trained from robot demonstrations. Recent frontier multimodal agents point to a complementary paradigm: treating physical manipulation as a native agentic domain solved through perception, code, and tools, so that embodied capability extends a general model alongside its broad intelligence.
 
 **η₀-RL** (**OpenETA-RL**) is a general **Robot-Use Agent (RUA)** trained from `Qwen3.8-27B` purely via simulation reinforcement learning with verifiable rewards (**RLVR**) and **zero human demonstrations**. We pair a flexible, transparent robotics environment across five open-source coding harnesses with automated trajectory and environment auditing, allowing RL to orchestrate the model's native reasoning, coding, and control priors through closed-loop physical feedback.
+
+> **Project Page:** [openmoss.ai/OpenETA-RL](https://openmoss.ai/OpenETA-RL/) &nbsp;|&nbsp; **Model Weights:** [OpenMOSS-Team/ETA-RL-27B (Hugging Face)](https://huggingface.co/OpenMOSS-Team/ETA-RL-27B)
 
 ### Key Highlights
 
@@ -181,7 +184,7 @@ uv run python scripts/eval_control_v1.py preflight
 # 2. Run on OOD-72 or Full-Bench 438t (presets: default | no_criteria | raw_prompt | curobo_lib)
 uv run python scripts/eval_control_v1.py run \
   --suite ood72 --preset default \
-  --base-url http://127.0.0.1:8000/v1 --model Qwen3.8-27B \
+  --base-url http://127.0.0.1:8000/v1 --model OpenMOSS-Team/ETA-RL-27B \
   --max-concurrency 4 --output-dir /tmp/eval_ood72
 
 # 3. Score results
