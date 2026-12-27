@@ -33,6 +33,8 @@
 
 https://github.com/user-attachments/assets/fdc116ea-d8f8-4da2-8d54-84f30caa7820
 
+> *Watch the full 1080p bilingual (EN / 中文) launch film on the [Project Page](https://openmoss.ai/OpenETA-RL/#launch-film).*
+
 ---
 
 ## Overview
