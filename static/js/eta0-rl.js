@@ -142,13 +142,13 @@
      ------------------------------------------------------------------------ */
   const LAUNCH_FILMS = {
     en: {
-      video: 'static/videos/launch/eta0-rl-launch-en.mp4',
+      video: 'static/videos/launch/eta0-rl-launch-en.mp4?v=5',
       poster: 'static/images/launch/cover-en.jpg',
       pill: 'Watch Launch Film · 1:52 · Sound On',
       foot: 'Highlights zero-shot real-robot transfer on Franka FR3 and unseen dual-arm AgileX PiPER, autonomous physical telemetry debugging, and 436-step multi-simulator RLVR with zero human demonstrations.',
     },
     zh: {
-      video: 'static/videos/launch/eta0-rl-launch-zh.mp4',
+      video: 'static/videos/launch/eta0-rl-launch-zh.mp4?v=5',
       poster: 'static/images/launch/cover-zh.jpg',
       pill: '播放中文宣传片 · 1:52 · 带原声',
       foot: '展示零样本迁移至 Franka FR3 与未见双臂 AgileX PiPER 真机、自主物理遥测调试，以及 0 人工示教下 436 步多仿真器 RLVR 扩展。',
