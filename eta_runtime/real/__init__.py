@@ -1,4 +1,4 @@
-"""Real-robot runtime (NUC 1 kHz control daemon + PC2 Clean MCP backend).
+"""Real-Robot Control runtime (NUC 1 kHz control daemon + PC2 Clean MCP backend).
 
 Top-level package import has zero side effects and pulls no heavy dependencies so
 NUC deployments stay strictly Python + NumPy + franky (>= 2.1.0).

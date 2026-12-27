@@ -1,0 +1,5 @@
+include scripts/demo_real_sim.py scripts/train_rlvr_example.py scripts/eval_control_v1.py
+include scripts/start_nuc_server.sh scripts/hil_verify.py scripts/hw_audit.py scripts/run_real_pi.py
+include configs/fr3_robotiq_2f85_geometry.json configs/pc2.example.json
+include eta_runtime/real/README.md
+include eta_rl/harnesses/pi_extensions/pi-cached-compaction/tests/*.test.ts

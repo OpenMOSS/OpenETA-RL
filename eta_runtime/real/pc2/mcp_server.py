@@ -8,10 +8,9 @@ capability-driven real-robot schemas with zero simulation leaks and explicit
 from __future__ import annotations
 
 import json
-import math
-import re
 from typing import Any
 
+from jsonschema import Draft202012Validator
 from mcp.server.mcpserver import MCPServer
 from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
 
@@ -35,80 +34,31 @@ def _real_tool_result(payload: dict[str, Any], frames: list[CameraFrame]) -> Cal
     return CallToolResult(content=content, structured_content=None, is_error=False)
 
 
-def _validate_schema(value: Any, schema: dict[str, Any], path: str = "$") -> None:
-    """Strict, dependency-free JSON-schema subset validator for Clean MCP tool inputs."""
-    if "anyOf" in schema:
-        errs: list[str] = []
-        for sub in schema["anyOf"]:
-            try:
-                _validate_schema(value, sub, path)
-                return
-            except ValueError as exc:
-                errs.append(str(exc))
-        raise ValueError(f"{path} did not match any allowed schema ({'; '.join(errs[:2])})")
-
-    if "enum" in schema and value not in schema["enum"]:
-        raise ValueError(f"{path} must be one of {schema['enum']!r}, got {value!r}")
-
-    expected_type = schema.get("type")
-    if expected_type == "object":
-        if not isinstance(value, dict):
-            raise ValueError(f"{path} must be an object, got {type(value).__name__}")
-        props = schema.get("properties") or {}
-        for req_k in schema.get("required") or ():
-            if req_k not in value:
-                raise ValueError(f"{path} missing required field {req_k!r}")
-        addl = schema.get("additionalProperties", True)
-        for k, v in value.items():
-            if k in props:
-                _validate_schema(v, props[k], f"{path}.{k}")
-            elif addl is False:
-                raise ValueError(f"{path} has unknown field {k!r}")
-            elif isinstance(addl, dict):
-                _validate_schema(v, addl, f"{path}.{k}")
-    elif expected_type == "array":
-        if not isinstance(value, list):
-            raise ValueError(f"{path} must be a list, got {type(value).__name__}")
-        if "minItems" in schema and len(value) < int(schema["minItems"]):
-            raise ValueError(f"{path} length {len(value)} < minItems {schema['minItems']}")
-        if "maxItems" in schema and len(value) > int(schema["maxItems"]):
-            raise ValueError(f"{path} length {len(value)} > maxItems {schema['maxItems']}")
-        item_schema = schema.get("items")
-        if isinstance(item_schema, dict):
-            for idx, item in enumerate(value):
-                _validate_schema(item, item_schema, f"{path}[{idx}]")
-    elif expected_type == "string":
-        if not isinstance(value, str):
-            raise ValueError(f"{path} must be a string, got {type(value).__name__}")
-        if "maxLength" in schema and len(value) > int(schema["maxLength"]):
-            raise ValueError(f"{path} length {len(value)} > maxLength {schema['maxLength']}")
-        if "pattern" in schema and re.match(str(schema["pattern"]), value) is None:
-            raise ValueError(f"{path} {value!r} does not match pattern {schema['pattern']!r}")
-    elif expected_type == "number":
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError(f"{path} must be a finite number, got {type(value).__name__}")
-        fv = float(value)
-        if not math.isfinite(fv):
-            raise ValueError(f"{path} must be finite, got {value!r}")
-        if "minimum" in schema and fv < float(schema["minimum"]):
-            raise ValueError(f"{path}={fv} < minimum {schema['minimum']}")
-        if "maximum" in schema and fv > float(schema["maximum"]):
-            raise ValueError(f"{path}={fv} > maximum {schema['maximum']}")
-    elif expected_type == "boolean":
-        if not isinstance(value, bool):
-            raise ValueError(f"{path} must be a boolean, got {type(value).__name__}")
-
-
 class RealRobotMCP:
     """Capability-driven Clean MCP façade over :class:`RealRobotBackend`."""
 
     def __init__(self, backend: RealRobotBackend) -> None:
         self.backend = backend
         self._schemas = backend.tool_schemas()
+        caps = backend.capabilities
+        modes = set(caps.get("modes") or ())
+        sc_extras: list[str] = []
+        if caps.get("supports_local_frame_compliance"):
+            sc_extras.append("local-frame compliance")
+        if "hybrid_force" in modes and caps.get("has_ft_sensor"):
+            sc_extras.append("hybrid force")
+        if "custom" in modes:
+            sc_extras.append("closed-loop `custom` policy (`code` or `code_path`)")
+        sc_desc = "Configure persistent controller mode and gains" + (f", plus {', '.join(sc_extras)}" if sc_extras else "") + "; settings persist across `execute` calls."
+        ex_parts = ["Run one bounded motion segment (`include_images=false` by default)."]
+        if caps.get("supports_per_call_gain_override"):
+            ex_parts.append("Per-call gain/wrench overrides apply to this segment only and auto-rollback.")
+        if any(m in modes for m in ("osc", "cartesian_impedance")):
+            ex_parts.append("Without wrench_ff, an OSC or impedance move that stalls outside tolerance returns `settled` and skips the final gripper command.")
         self._descriptions = {
             "observe": "Capture RGB-D (`delivery='images'` or `'files'`), read raw proprioception (`delivery='state'`), or query normalized [0,1] 3D points on a prior `capture_id` without re-capturing.",
-            "set_controller": "Configure persistent controller mode, gains, local-frame compliance, hybrid force, or install a closed-loop `custom` policy (`code` or `code_path`); settings persist across `execute` calls.",
-            "execute": "Run one bounded motion segment toward pose/joint/custom/gripper targets (`include_images=false` by default); per-call gain/wrench overrides apply to this segment only and auto-rollback.",
+            "set_controller": sc_desc,
+            "execute": " ".join(ex_parts),
             "submit": "Preempt and stop robot cleanly, then end the episode (idempotent).",
             "curobo_plan_motion": "Collision-checked motion planning from current joints to target poses.",
             "curobo_solve_ik": "Collision-checked inverse kinematics for a target pose.",
@@ -134,11 +84,19 @@ class RealRobotMCP:
         ]
 
     async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> CallToolResult:
-        if name not in self._schemas:
-            return error_result(f"Unknown tool {name!r}")
         args = dict(arguments or {})
         try:
-            _validate_schema(args, self._schemas[name], name)
+            if name not in self._schemas:
+                return error_result(f"Unknown tool {name!r}")
+            schema = self._schemas[name]
+            # Some clients send explicit nulls for omitted optional arguments.
+            for key in schema["properties"]:
+                if args.get(key) is None and key not in schema.get("required", ()):
+                    args.pop(key, None)
+            json.dumps(args, allow_nan=False)
+            error = next(Draft202012Validator(schema).iter_errors(args), None)
+            if error:
+                return error_result(f"{name}{error.json_path[1:]}: {error.message}")
             if name == "observe":
                 payload, frames = await self.backend.observe(
                     delivery=args.get("delivery", "images"),
@@ -184,11 +142,11 @@ class RealRobotMCP:
             ) -> CallToolResult:
                 return await facade.call_tool(name, arguments)
 
-        return _RealMCPServer("eta-real")
+        return _RealMCPServer("eta-real-v1")
 
 
-def build_real_mcp_server(backend: RealRobotBackend) -> RealRobotMCP:
+def build_real_control_v1_server(backend: RealRobotBackend) -> RealRobotMCP:
     return RealRobotMCP(backend)
 
 
-__all__ = ["RealRobotMCP", "build_real_mcp_server"]
+__all__ = ["RealRobotMCP", "build_real_control_v1_server"]

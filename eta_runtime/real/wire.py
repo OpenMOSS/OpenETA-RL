@@ -46,13 +46,6 @@ def _reject_nonfinite_constant(token: str) -> Any:
     raise WireError(f"non-finite JSON constant {token!r} is forbidden")
 
 
-def _parse_finite_float(token: str) -> float:
-    val = float(token)
-    if not math.isfinite(val):
-        raise WireError(f"non-finite JSON float {token!r} is forbidden")
-    return val
-
-
 def sanitize_wire_value(val: Any) -> Any:
     """Recursively convert numpy-like scalars/arrays into strict finite JSON primitives."""
     if val is None or isinstance(val, (bool, int, str)):
@@ -100,7 +93,6 @@ def decode_message(line: bytes | str) -> dict[str, Any]:
             text,
             object_pairs_hook=_reject_duplicate_keys,
             parse_constant=_reject_nonfinite_constant,
-            parse_float=_parse_finite_float,
         )
     except WireError:
         raise

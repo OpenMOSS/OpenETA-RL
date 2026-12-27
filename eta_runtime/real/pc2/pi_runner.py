@@ -1,7 +1,7 @@
-"""PC2 real-robot live episode runner for ``pi`` coding agent.
+"""PC2 Real-Robot Control live episode runner for ``pi`` coding agent.
 
 Connects:
-  - NUC 1 kHz real-robot control server (default ``172.16.0.2:4243``)
+  - NUC 1 kHz Real-Robot Control server (default ``172.16.0.2:4243``)
   - Calibrated 3-camera ZED provider (NEURAL depth + optional background MP4 recording)
   - Local authenticated Streamable HTTP MCP gateway (``/mcp``) + OpenAI-compatible LLM proxy (``/v1``)
   - ``bwrap``-isolated ``pi`` coding agent (``@earendil-works/pi-coding-agent``) with staged read-only ``robot_sdk``
@@ -19,8 +19,6 @@ import shlex
 import shutil
 import signal
 import socket
-import ssl
-import subprocess
 import sys
 import tempfile
 import time
@@ -41,7 +39,7 @@ from eta_runtime.real.pc2.backend import RealRobotBackend
 from eta_runtime.real.pc2.cameras import DEFAULT_PC2_CONFIG, LabZedCameraProvider
 from eta_runtime.real.pc2.client import NucControlClient
 from eta_runtime.real.pc2.contracts import build_real_robot_system_prompt
-from eta_runtime.real.pc2.mcp_server import build_real_mcp_server
+from eta_runtime.real.pc2.mcp_server import build_real_control_v1_server
 
 DEFAULT_BASE_URL = (
     os.environ.get("ETA_LLM_BASE_URL")
@@ -90,7 +88,7 @@ def _build_lowlevel_mcp(facade: Any) -> LowLevelMCPServer:
         return await facade.call_tool(params.name, dict(params.arguments or {}))
 
     return LowLevelMCPServer(
-        name="eta-real",
+        name="eta-real-v1",
         version="1.0.0",
         on_list_tools=on_list_tools,
         on_call_tool=on_call_tool,
@@ -408,22 +406,6 @@ def _find_numeric_site_packages() -> list[Path]:
     return cands
 
 
-def _sys_python_minor() -> tuple[int, int] | None:
-    try:
-        out = subprocess.check_output(
-            ["/usr/bin/python3", "-c", "import sys; print(sys.version_info[0], sys.version_info[1])"],
-            stderr=subprocess.DEVNULL,
-            text=True,
-            timeout=3.0,
-        ).strip()
-        parts = out.split()
-        if len(parts) == 2:
-            return (int(parts[0]), int(parts[1]))
-    except Exception:
-        pass
-    return None
-
-
 def _build_bwrap_entry(
     *,
     pi_bin: Path,
@@ -437,29 +419,7 @@ def _build_bwrap_entry(
     if not bwrap:
         raise RuntimeError("bwrap (bubblewrap) is required to isolate the pi agent from NUC/FR3")
     relay_py = Path(__file__).resolve().with_name("relay.py")
-
-    # Mount enclosing node_modules (if symlinked from node_modules/.bin/pi) plus resolved target dir & node runtime.
-    ro_extra_dirs: list[Path] = []
-    for cand in (pi_bin.parent, pi_bin.parent.parent, pi_bin.resolve().parent, pi_bin.resolve().parent.parent):
-        if cand.is_dir() and str(cand) not in ("/", "/usr", "/usr/bin", "/usr/local", "/bin", "/home"):
-            if cand not in ro_extra_dirs:
-                ro_extra_dirs.append(cand)
-    for p_check in (pi_bin, pi_bin.resolve()):
-        if "node_modules" in p_check.parts:
-            idx = p_check.parts.index("node_modules")
-            nm_dir = Path(*p_check.parts[: idx + 1])
-            if nm_dir.is_dir() and nm_dir not in ro_extra_dirs:
-                ro_extra_dirs.append(nm_dir)
-    node_which = shutil.which("node")
-    extra_path_dirs: list[str] = [str(pi_bin.parent)]
-    if node_which:
-        node_real = Path(node_which).resolve()
-        node_root = node_real.parent.parent if node_real.parent.name == "bin" else node_real.parent
-        if node_root.is_dir() and str(node_root) not in ("/", "/usr", "/bin") and node_root not in ro_extra_dirs:
-            ro_extra_dirs.append(node_root)
-        if str(node_real.parent) not in extra_path_dirs:
-            extra_path_dirs.append(str(node_real.parent))
-
+    modules = pi_bin.parent.parent
     argv = [
         bwrap,
         "--die-with-parent",
@@ -480,46 +440,23 @@ def _build_bwrap_entry(
         if Path(path).exists():
             argv += ["--ro-bind", path, path]
 
-    # Avoid C-extension ABI mismatch: only mount host numeric site-packages into /opt/numeric when host
-    # Python minor version matches /usr/bin/python3; otherwise mount the active venv read-only as /opt/bin/python.
-    sys_py_ver = _sys_python_minor()
-    host_py_ver = (sys.version_info.major, sys.version_info.minor)
-    use_host_venv_py = sys_py_ver is not None and sys_py_ver != host_py_ver and Path(sys.executable).exists()
-    if use_host_venv_py:
-        for py_root in (Path(sys.prefix), Path(sys.base_prefix), Path(sys.executable).resolve().parent.parent):
-            if py_root.is_dir() and str(py_root) not in ("/", "/usr", "/usr/local", "/bin", "/home"):
-                if py_root not in ro_extra_dirs:
-                    ro_extra_dirs.append(py_root)
-        sandbox_py_target = str(Path(sys.executable))
-        py_path_env = f"{workspace / 'robot_sdk'}:{workspace}"
-    else:
-        site_bases = _find_numeric_site_packages()
-        for pkg in (
-            "numpy", "numpy.libs",
-            "scipy", "scipy.libs",
-            "PIL", "pillow.libs",
-            "cv2", "opencv_python.libs", "opencv_contrib_python.libs", "opencv_python_headless.libs",
-        ):
-            for base in site_bases:
-                if (base / pkg).is_dir():
-                    argv += ["--ro-bind", str(base / pkg), "/opt/numeric/" + pkg]
-                    break
-        sandbox_py_target = "/usr/bin/python3"
-        py_path_env = f"/opt/numeric:{workspace / 'robot_sdk'}:{workspace}"
+    site_bases = _find_numeric_site_packages()
+    for pkg in (
+        "numpy", "numpy.libs",
+        "scipy", "scipy.libs",
+        "PIL", "pillow.libs",
+        "cv2", "opencv_python.libs", "opencv_contrib_python.libs", "opencv_python_headless.libs",
+    ):
+        for base in site_bases:
+            if (base / pkg).is_dir():
+                argv += ["--ro-bind", str(base / pkg), "/opt/numeric/" + pkg]
+                break
 
-    for d in ro_extra_dirs:
-        argv += ["--ro-bind", str(d), str(d)]
-
-    for sub in ("robot_sdk", "obs", "robot", "traces"):
-        (workspace / sub).mkdir(parents=True, exist_ok=True)
     argv += [
-        "--setenv", "PYTHONPATH", py_path_env,
-        "--symlink", sandbox_py_target, "/opt/bin/python",
+        "--setenv", "PYTHONPATH", f"/opt/numeric:{workspace / 'robot_sdk'}:{workspace}",
+        "--symlink", "/usr/bin/python3", "/opt/bin/python",
+        "--ro-bind", str(modules), str(modules),
         "--bind", str(desk), str(desk),
-        # Keep host-populated observations, robot specs, traces, and SDK read-only inside the agent sandbox.
-        "--ro-bind", str(workspace / "obs"), str(workspace / "obs"),
-        "--ro-bind", str(workspace / "robot"), str(workspace / "robot"),
-        "--ro-bind", str(workspace / "traces"), str(workspace / "traces"),
         "--ro-bind", str(sdk_dir), str(workspace / "robot_sdk"),
         "--ro-bind", str(uds_path), "/run/gateway.sock",
         "--ro-bind", str(relay_py), "/relay.py",
@@ -527,8 +464,7 @@ def _build_bwrap_entry(
         "/usr/bin/python3", "-I", "/relay.py", str(port), str(pi_bin),
     ]
     wrapper = desk.parent / "entry_pi"
-    path_joined = ":".join(shlex.quote(p) for p in extra_path_dirs)
-    path_env = f"export PATH={path_joined}:/opt/bin:/usr/bin:/bin\n"
+    path_env = f"export PATH={shlex.quote(str(pi_bin.parent))}:/opt/bin:/usr/bin:/bin\n"
     wrapper.write_text("#!/bin/sh\n" + path_env + "exec " + shlex.join(argv) + ' "$@"\n', encoding="utf-8")
     wrapper.chmod(0o700)
     return str(wrapper)
@@ -616,21 +552,19 @@ async def _run_pi_subprocess(
 
 def _resolve_pi_bin(explicit: str | None) -> Path:
     if explicit:
-        p = Path(os.path.abspath(os.path.expanduser(explicit)))
+        p = Path(explicit).expanduser().resolve()
         if p.is_file():
             return p
         raise RuntimeError(f"Configured --pi-bin not found: {p}")
     env_pi = os.environ.get("ETA_PI_BIN", "").strip()
-    if env_pi:
-        p = Path(os.path.abspath(os.path.expanduser(env_pi)))
-        if p.is_file():
-            return p
+    if env_pi and Path(env_pi).is_file():
+        return Path(env_pi).resolve()
     which_pi = shutil.which("pi")
     if which_pi:
-        return Path(os.path.abspath(which_pi))
+        return Path(which_pi).resolve()
     local_pi = Path.cwd() / "node_modules" / ".bin" / "pi"
     if local_pi.is_file():
-        return Path(os.path.abspath(str(local_pi)))
+        return local_pi.resolve()
     raise RuntimeError(
         "Missing 'pi' binary (@earendil-works/pi-coding-agent). "
         "Install it with `npm install @earendil-works/pi-coding-agent` or pass `--pi-bin /path/to/pi`."
@@ -647,18 +581,7 @@ async def run_episode(args: argparse.Namespace) -> dict[str, Any]:
     out_dir.mkdir(parents=True, exist_ok=True)
     events_path = out_dir / "events.jsonl"
 
-    ssl_ctx: ssl.SSLContext | None = None
-    if getattr(args, "nuc_tls_ca", None):
-        ssl_ctx = ssl.create_default_context(cafile=args.nuc_tls_ca)
-        if getattr(args, "nuc_tls_cert", None) and getattr(args, "nuc_tls_key", None):
-            ssl_ctx.load_cert_chain(certfile=args.nuc_tls_cert, keyfile=args.nuc_tls_key)
-
-    client = NucControlClient(
-        args.nuc_host,
-        args.nuc_port,
-        ssl_context=ssl_ctx,
-        auth_token=getattr(args, "nuc_token", None),
-    )
+    client = NucControlClient(args.nuc_host, args.nuc_port)
     cams = LabZedCameraProvider(
         state_fn=client.state,
         pc2_config_path=args.pc2_config,
@@ -669,16 +592,11 @@ async def run_episode(args: argparse.Namespace) -> dict[str, Any]:
     cams.open()
     caps_init = client.connect()
     if str(client.state().get("machine_state") or "") == "DISARMED":
-        if getattr(args, "no_auto_arm", False):
-            raise RuntimeError("NUC server is DISARMED and --no-auto-arm is set; arm the robot explicitly first")
         client.arm()
     def_mode = str(caps_init.get("default_mode") or "cartesian_impedance")
-    if def_mode == "osc":
-        client.configure({"mode": "osc", "kp_pos": [450.0, 450.0, 450.0], "kp_ori": [300.0, 300.0, 300.0], "k_null": 5.0})
-    else:
-        client.configure({"mode": def_mode})
+    client.configure({"mode": def_mode})
 
-    with tempfile.TemporaryDirectory(prefix="eta-real-", dir="/tmp") as tmp_root:
+    with tempfile.TemporaryDirectory(prefix="realv1-", dir="/tmp") as tmp_root:
         root = Path(tmp_root).resolve()
         desk = root / "desk"
         workspace = desk / "workspace"
@@ -686,6 +604,8 @@ async def run_episode(args: argparse.Namespace) -> dict[str, Any]:
             (desk / sub).mkdir(parents=True, exist_ok=True)
         (workspace / "work").mkdir(parents=True, exist_ok=True)
 
+        # Reserve a directory for the read-only bind mount before backend SDK staging.
+        (workspace / "robot_sdk").mkdir()
         sdk_dir = stage_robot_sdk(stage_parent=root / "sdk-cache")
         backend = RealRobotBackend(
             episode_id=out_dir.name,
@@ -694,7 +614,7 @@ async def run_episode(args: argparse.Namespace) -> dict[str, Any]:
             nuc_client=client,
             camera_provider=cams,
             timeout_s=float(args.timeout) if args.timeout and args.timeout > 0 else 3600.0,
-            python_bin="/opt/bin/python",
+            python_bin="/usr/bin/python3",
             pixel_origin="center",
             camera_frame_target="base",
         )
@@ -710,9 +630,9 @@ async def run_episode(args: argparse.Namespace) -> dict[str, Any]:
                 if not mdata:
                     raise RuntimeError("No models returned by upstream /v1/models")
                 upstream_model = str(mdata[0]["id"])
-        print(f"[ETA-REAL] Resolved upstream model: {upstream_model}", flush=True)
+        print(f"[REAL-V1] Resolved upstream model: {upstream_model}", flush=True)
 
-        facade = build_real_mcp_server(backend)
+        facade = build_real_control_v1_server(backend)
         gw = RealRobotGateway(
             facade=facade,
             api_key=api_key,
@@ -724,16 +644,9 @@ async def run_episode(args: argparse.Namespace) -> dict[str, Any]:
 
         loop = asyncio.get_running_loop()
 
-        def _on_stop() -> None:
-            backend._cancel_evt.set()
-            try:
-                client.stop(reason="signal_stop")
-            except Exception:
-                pass
-
         for sig in (signal.SIGINT, signal.SIGTERM):
             try:
-                loop.add_signal_handler(sig, _on_stop)
+                loop.add_signal_handler(sig, backend.request_stop, "signal_stop")
             except NotImplementedError:
                 pass
 
@@ -810,16 +723,11 @@ async def run_episode(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="PC2 real-robot live pi runner")
+    ap = argparse.ArgumentParser(description="PC2 Real-Robot Control live pi runner")
     ap.add_argument("--task", required=True, help="Task prompt for the robot")
     ap.add_argument("--output", required=True, help="Output directory for episode logs/obs/traces/video")
     ap.add_argument("--nuc-host", default="172.16.0.2", help="NUC control server host/IP")
     ap.add_argument("--nuc-port", type=int, default=4243, help="NUC control server TCP port")
-    ap.add_argument("--nuc-token", default=None, help="Optional NUC auth token (or set ETA_NUC_TOKEN)")
-    ap.add_argument("--nuc-tls-ca", default=None, help="Optional PEM CA file for TLS connection to NUC")
-    ap.add_argument("--nuc-tls-cert", default=None, help="Optional client PEM cert for mTLS to NUC")
-    ap.add_argument("--nuc-tls-key", default=None, help="Optional client PEM key for mTLS to NUC")
-    ap.add_argument("--no-auto-arm", action="store_true", help="Fail instead of auto-arming if NUC is DISARMED")
     ap.add_argument("--pc2-config", default=str(DEFAULT_PC2_CONFIG), help="PC2 camera config JSON path")
     ap.add_argument("--pi-bin", default=None, help="Path to @earendil-works/pi-coding-agent binary (or ETA_PI_BIN)")
     ap.add_argument("--base-url", default=DEFAULT_BASE_URL, help="OpenAI-compatible /v1 inference endpoint")

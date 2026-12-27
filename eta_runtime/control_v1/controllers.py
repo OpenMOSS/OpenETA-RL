@@ -323,37 +323,57 @@ def solve_nullspace_ik(
     iters: int = 80,
 ) -> np.ndarray:
     """Damped-least-squares IK with optional weighted null-space posture projection."""
+    return _solve_ik_with_status(
+        model, ee_site_id, target_pos, target_R, q_init,
+        q_null=q_null, k_null=k_null, null_weights=null_weights, iters=iters,
+    )[0]
+
+
+def _solve_ik_with_status(
+    model, ee_site_id, target_pos, target_R, q_init, *, q_null, k_null, null_weights, iters,
+    rotation_error=orientation_error_world,
+) -> tuple[np.ndarray, dict[str, Any]]:
     import mujoco
 
     q = np.asarray(q_init, dtype=np.float64).copy()
+    n_arm = q.size
     d_tmp = mujoco.MjData(model)
     jacp = np.zeros((3, model.nv), dtype=np.float64)
     jacr = np.zeros((3, model.nv), dtype=np.float64)
-    j_low, j_high = _math.safe_ik_joint_bounds(model, 7, margin=0.05, q_init=q)
+    j_low, j_high = _math.safe_ik_joint_bounds(model, n_arm, margin=0.05, q_init=q)
     eff_q_null = q_null
     if q_null is not None:
-        periodic = _math.unlimited_hinge_mask(model, 7)
+        periodic = _math.unlimited_hinge_mask(model, n_arm)
         if bool(np.any(periodic)):
             q_null_1d = np.asarray(q_null, dtype=np.float64).reshape(-1)
             if q_null_1d.size == q.size:
                 eff_q_null = _math.lift_periodic_nearest(q_null_1d, q, periodic)
 
-    for _ in range(iters):
-        d_tmp.qpos[:7] = q
+    best_error = float("inf")
+    for step in range(iters + 1):
+        d_tmp.qpos[:n_arm] = q
         mujoco.mj_forward(model, d_tmp)
         p = d_tmp.site_xpos[ee_site_id]
         R = d_tmp.site_xmat[ee_site_id].reshape(3, 3)
         ep = target_pos - p
-        er = orientation_error_world(R, target_R)
-        if np.linalg.norm(ep) < 5e-4 and np.linalg.norm(er) < 3e-3 and k_null == 0.0:
+        er = rotation_error(R, target_R)
+        pos_err, ori_err = float(np.linalg.norm(ep)), float(np.linalg.norm(er))
+        # Rank candidates by the largest residual relative to its convergence tolerance.
+        error = max(pos_err / 5e-4, ori_err / 3e-3)
+        converged = error < 1.0
+        if error < best_error:
+            best_error, best = error, (q, pos_err, ori_err, converged)
+        if step == iters or (converged and k_null == 0.0):
             break
         mujoco.mj_jacSite(model, d_tmp, jacp, jacr, ee_site_id)
-        J = np.vstack([jacp[:, :7], jacr[:, :7]])
+        J = np.vstack([jacp[:, :n_arm], jacr[:, :n_arm]])
         q = _math.nullspace_ik_step(
             q, p, R, target_pos, target_R, J, q_null=eff_q_null, k_null=k_null,
             null_weights=null_weights, j_low=j_low, j_high=j_high, orientation_error=er,
         )
-    return q
+    if not converged:
+        q, pos_err, ori_err, converged = best
+    return q, {"converged": converged, "pos_err_m": round(pos_err, 6), "ori_err_rad": round(ori_err, 6)}
 
 
 @dataclass
@@ -398,16 +418,6 @@ class ControllerParams:
             "code_sha256": self.code_sha256,
             "gravity_compensation": self.gravity_compensation,
         }
-        if self.mode == "osc" and self.compliance_z and self.force_target_z_n is not None:
-            f_z_lo, f_z_hi = osc_builtin_limits()["compliance_z_f_z_contact_clip_n"]
-            max_down_n = abs(float(f_z_lo))
-            req_n = float(self.force_target_z_n)
-            if req_n > max_down_n:
-                out["max_downward_contact_command_n"] = max_down_n
-                out["clamp_warning"] = (
-                    f"osc compliance_z clips downward Z contact command to [{float(f_z_lo):g}, {float(f_z_hi):g}] N "
-                    f"(requested force_target_z_n={req_n:g} N exceeds max downward contact command {max_down_n:g} N)"
-                )
         return out
 
 
@@ -429,7 +439,6 @@ def build_public_control_spec(
     intended to be called directly from the staged ``robot_sdk`` desk.
     """
     from . import _backend_motion as _bm
-    from . import _ood_bench_control as _ood
     from . import _robotwin_control as _rtc
 
     spec: dict[str, Any] = {}
@@ -437,7 +446,10 @@ def build_public_control_spec(
         spec["controller_defaults"] = ControllerParams(
             q_null=tuple(round(float(v), 5) for v in q_home) if q_home is not None else None,
         ).summary_dict()
-        spec["osc_builtin_limits"] = osc_builtin_limits()
+        spec["osc_builtin_limits"] = {
+            k: v for k, v in osc_builtin_limits().items()
+            if k != "f_pos_max_n" and not k.endswith("_clip_n")
+        }
     else:
         spec["controller_defaults"] = {"mode": "default", "supports_direct_torque": False}
 
@@ -496,9 +508,6 @@ def build_public_control_spec(
             ik_failure_hold_policy="robot_sdk/_robotwin_control.py:apply_dual_arm_ik_policy",
             custom_policy_entry="robot_sdk/_robotwin_control.py:compute_robotwin_action",
         )
-    ood_hp = _ood.ood_bench_hyperparams(variant_family)
-    if ood_hp:
-        exec_dyn.update(ood_hp)
     spec["execution_dynamics"] = exec_dyn
     spec["safety_guards"] = {
         "runner_force_guard_n": None if force_guard_n is None else float(force_guard_n),
@@ -696,6 +705,7 @@ class ActiveController:
             force_int_z=self._force_int_z,
             probe_max_vel_mps=goal.get("_probe_max_vel_mps"),
             torque_limits=raw_limits,
+            f_pos_max=None, f_xy_clip=None, f_z_clip=None, f_z_contact_clip=None,
         )
         return tau_cmd
 
@@ -743,7 +753,7 @@ class ActiveController:
                 env_ik_st = getattr(env, "_last_ik_status", None)
                 self._last_ik_status = dict(env_ik_st) if isinstance(env_ik_st, dict) else None
             else:
-                self._ik_cache_q = solve_nullspace_ik(
+                self._ik_cache_q, self._last_ik_status = _solve_ik_with_status(
                     env.model,
                     env.ee_site_id,
                     adj_pos,
@@ -754,7 +764,6 @@ class ActiveController:
                     null_weights=w,
                     iters=45,
                 )
-                self._last_ik_status = None
             raw_limits = getattr(env, "torque_limits_nm", getattr(env, "torque_limits", PANDA_TORQUE_LIMITS))
             if self._ik_cache_q is not None and _is_panda_torque_limits(raw_limits, len(self._ik_cache_q)):
                 self._ik_cache_q = np.asarray(self._ik_cache_q, dtype=np.float64).copy()

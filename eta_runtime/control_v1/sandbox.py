@@ -497,9 +497,11 @@ class SandboxedTorquePolicy:
         self,
         obs: dict[str, Any],
         goal: dict[str, Any],
+        *,
+        dry_run: bool = False,
     ) -> CustomAction:
         reply = self._rpc(
-            {"obs": obs, "goal": goal},
+            {"op": "dry_run" if dry_run else "step", "obs": obs, "goal": goal},
             timeout_s=self.step_timeout_s,
             timeout_kind="model",
         )

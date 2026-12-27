@@ -73,3 +73,52 @@ def test_local_eval_scorer_roundtrip(tmp_path: Path):
     assert abs(report["valid_sr"] - 75.0) < 1e-6
     md = format_score_markdown(report, title="Unit Test Eval")
     assert "Unit Test Eval" in md
+
+
+def test_waypoint_count_requires_checked_tolerance():
+    from types import SimpleNamespace
+
+    from eta_runtime.control_v1.mcp_server import _v3_execute_payload
+
+    result = SimpleNamespace(
+        observation=SimpleNamespace(step=1, state={}, done=False),
+        steps_executed=1, stop_trigger="duration", trace_path="trace_0001.npz",
+        remaining_wall_s=None, waypoints_completed=1, guard_events=[], error=None, ik_status=None, policy_info=None,
+    )
+    for checked in (None, [], ["q_tol_rad"]):
+        result.tolerance_checked = checked
+        payload = _v3_execute_payload(SimpleNamespace(result=result), enforce_sim_time=False)
+        assert payload.get("waypoints_completed") == (1 if checked else None)
+        assert ("waypoints_completed" in payload) == bool(checked)
+
+
+def test_dual_arm_contact_force_stops_follow_capabilities():
+    import asyncio
+    from types import SimpleNamespace
+
+    from eta_runtime.control_v1.mcp_server import build_control_v1_server
+
+    for enabled in (False, True):
+        backend = SimpleNamespace(
+            episode_id="test", can_set_controller=False, env=SimpleNamespace(dual_arm=True, q_home=[0.] * 14),
+            _supports_force_stops=enabled, _has_ft_sensor=False, _supports_direct_torque=False, curobo_mode=False,
+        )
+        tools = asyncio.run(build_control_v1_server(backend).list_tools())
+        execute = next(tool for tool in tools if tool.name == "execute")
+        fields = execute.input_schema["properties"]["stop_conditions"]["properties"]
+        for name in ("min_force_n", "max_force_n"):
+            assert (name in fields) == enabled
+
+
+def test_small_harness_windows_bound_generation_and_compaction():
+    from eta_rl.harnesses._configs import build_deepseek_harness_patch_yaml, build_kimi_config_toml
+
+    config = {"provider": "local", "base_url": "http://localhost/v1", "model_name": "m", "context_window": 8192}
+    kimi = build_kimi_config_toml(**config, max_output_size=99999)
+    assert "reserved_context_size = 4096" in kimi and "max_output_size = 2048" in kimi
+    deepseek = build_deepseek_harness_patch_yaml(
+        **config, mcp_server_key="control", mcp_url="http://localhost/mcp", mcp_token="test", max_tokens=99999,
+    )
+    assert "maxTokens: 2048" in deepseek
+    for field in ("headroomTokens", "retainTokens", "maxTokens"):
+        assert f"{field}: 1024" in deepseek

@@ -23,6 +23,7 @@ from eta_rl.rl.trajectory_records import (
     DEFAULT_TOPK,
     SparseTrajectoryInput,
     UnpackedTrajectory,
+    fp16_topk_log_probs,
     load_sparse_group_safetensors,
     pack_sparse_group_tensors,
     unpack_sparse_group_tensors,
@@ -91,12 +92,6 @@ def _compute_sample_multi_modal_inputs(
         return {}
     if processor is None:
         raise ValueError("Cannot compute multimodal inputs from decoded images when processor is None")
-    try:
-        compute_multi_modal_inputs = None  # optional VLM processor hook  # type: ignore[import-not-found]
-
-        return compute_multi_modal_inputs(processor, input_ids_1d.unsqueeze(0), dict(mm_images))
-    except ImportError:
-        pass
     images = mm_images.get("images")
     if not images:
         return {}
@@ -234,7 +229,7 @@ def _allocate_padded_batch(
         dict(resolved_topk=topk, ragged_topk_ids=[None] * size, ragged_topk_log_probs=[None] * size)
         if ragged_topk else {
             "topk_ids": torch.zeros((*shape, topk), dtype=torch.int32),
-            "topk_log_probs": torch.zeros((*shape, topk), dtype=torch.bfloat16),
+            "topk_log_probs": torch.zeros((*shape, topk), dtype=torch.float16),
         }
     )
     return {
@@ -348,7 +343,7 @@ def reconstruct_sparse_ppo_batch(
                 max_seq_len = max(max_seq_len, 1)
                 continue
 
-            bad = is_infra_episode(rew, inf > 0.0)
+            bad = is_infra_episode(rew, inf)
             is_valid = (not bad) and has_trainable
             records.append((group_idx, ep_id, ch_idx, traj, rew, 1.0 if bad else 0.0, is_valid))
             max_seq_len = max(max_seq_len, seq_len)
@@ -417,7 +412,7 @@ def reconstruct_sparse_ppo_batch(
             active_bool = rmask.bool().unsqueeze(-1)
             if ragged_topk:
                 ids = batch["ragged_topk_ids"][b] = torch.zeros((r_len, resolved_topk), dtype=torch.int32)
-                lp = batch["ragged_topk_log_probs"][b] = torch.zeros((r_len, resolved_topk), dtype=torch.bfloat16)
+                lp = batch["ragged_topk_log_probs"][b] = torch.zeros((r_len, resolved_topk), dtype=torch.float16)
             else:
                 ids = batch["topk_ids"][b, p_len:seq_len]
                 lp = batch["topk_log_probs"][b, p_len:seq_len]
@@ -428,8 +423,8 @@ def reconstruct_sparse_ppo_batch(
             )
             lp[:, :k_cols] = torch.where(
                 active_bool,
-                traj.topk_log_probs[:, :k_cols].to(dtype=torch.bfloat16),
-                torch.zeros((r_len, k_cols), dtype=torch.bfloat16),
+                fp16_topk_log_probs(traj.topk_log_probs[:, :k_cols]),
+                torch.zeros((r_len, k_cols), dtype=torch.float16),
             )
             if k_cols < resolved_topk:
                 lp[:, k_cols:] = torch.where(active_bool, float("-inf"), 0.0)
@@ -453,36 +448,30 @@ def _compute_sample_position_ids(
                 p.kind == inspect.Parameter.VAR_KEYWORD for p in sig_params.values()
             ):
                 mm_dict.pop("mm_token_type_ids", None)
-        try:
-            compute_position_ids = None  # optional VLM position-id hook  # type: ignore[import-not-found]
-
-            pos = compute_position_ids(processor, input_ids_1d.unsqueeze(0), attn, mm_dict)
-            return pos.squeeze(0)
-        except ImportError:
-            if not mm_dict:
-                pos_1d = torch.arange(seq_len, dtype=torch.long, device=input_ids_1d.device)
-                return pos_1d.unsqueeze(0).expand(4, seq_len).contiguous()
-            mm_kwargs: dict[str, Any] = {
-                "image_grid_thw": mm_dict.get("image_grid_thw"),
-                "video_grid_thw": mm_dict.get("video_grid_thw"),
-            }
-            if mm_dict.pop("mm_token_type_ids", None) is not None:
-                mm_tt = torch.zeros((1, seq_len), dtype=torch.long, device=input_ids_1d.device)
-                img_id = getattr(processor, "image_token_id", None)
-                vid_id = getattr(processor, "video_token_id", None)
-                if img_id is not None:
-                    mm_tt[0][input_ids_1d == int(img_id)] = 1
-                if vid_id is not None:
-                    mm_tt[0][input_ids_1d == int(vid_id)] = 2
-                mm_kwargs["mm_token_type_ids"] = mm_tt
-            vision_pos, _ = processor.get_rope_index(
-                input_ids=input_ids_1d.unsqueeze(0),
-                attention_mask=attn,
-                **mm_kwargs,
-            )
-            vision_pos = vision_pos.transpose(0, 1)
-            text_pos = torch.arange(seq_len, dtype=torch.long, device=input_ids_1d.device).view(1, 1, seq_len)
-            return torch.cat((text_pos, vision_pos), dim=1).squeeze(0)
+        if not mm_dict:
+            pos_1d = torch.arange(seq_len, dtype=torch.long, device=input_ids_1d.device)
+            return pos_1d.unsqueeze(0).expand(4, seq_len).contiguous()
+        mm_kwargs: dict[str, Any] = {
+            "image_grid_thw": mm_dict.get("image_grid_thw"),
+            "video_grid_thw": mm_dict.get("video_grid_thw"),
+        }
+        if mm_dict.pop("mm_token_type_ids", None) is not None:
+            mm_tt = torch.zeros((1, seq_len), dtype=torch.long, device=input_ids_1d.device)
+            img_id = getattr(processor, "image_token_id", None)
+            vid_id = getattr(processor, "video_token_id", None)
+            if img_id is not None:
+                mm_tt[0][input_ids_1d == int(img_id)] = 1
+            if vid_id is not None:
+                mm_tt[0][input_ids_1d == int(vid_id)] = 2
+            mm_kwargs["mm_token_type_ids"] = mm_tt
+        vision_pos, _ = processor.get_rope_index(
+            input_ids=input_ids_1d.unsqueeze(0),
+            attention_mask=attn,
+            **mm_kwargs,
+        )
+        vision_pos = vision_pos.transpose(0, 1)
+        text_pos = torch.arange(seq_len, dtype=torch.long, device=input_ids_1d.device).view(1, 1, seq_len)
+        return torch.cat((text_pos, vision_pos), dim=1).squeeze(0)
     return torch.arange(seq_len, dtype=torch.long, device=input_ids_1d.device)
 
 
@@ -740,7 +729,7 @@ _SHIFTED_FIELDS = {
     "response_mask": (torch.float32, False),
     "old_log_probs": (torch.float32, False),
     "topk_ids": (torch.int32, True),
-    "topk_log_probs": (torch.bfloat16, True),
+    "topk_log_probs": (torch.float16, True),
 }
 
 

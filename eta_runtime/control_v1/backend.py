@@ -70,7 +70,7 @@ class ObservationOutcomeV1:
 
 
 @dataclass(frozen=True)
-class ObservationOutcomeV2Pilot:
+class CompactObservationOutcome:
     observation: dict[str, Any]
     frames: list[CameraFrame]
 
@@ -82,7 +82,7 @@ class ExecuteOutcomeV1:
 
 
 @dataclass(frozen=True)
-class ExecuteOutcomeV3Lean(ExecuteOutcomeV1):
+class CleanExecuteOutcome(ExecuteOutcomeV1):
     report_force_peak: bool
 
 
@@ -244,6 +244,9 @@ class ControlV1Backend(_BackendMotion, _BackendObservations):
                 self._has_ft_sensor = bool(self._robot_spec["has_ft_sensor"])
             else:
                 self._has_ft_sensor = bool(self._supports_direct_torque)
+            self._supports_force_stops = self._has_ft_sensor or bool(
+                self._robot_spec.get("contact_force_signal") or getattr(self.env, "contact_force_signal", None)
+            )
             # Single-pass SSOT robot_spec.json merge (NEVER writes static_support_cuboids_world).
             if spec_file and Path(spec_file).is_file():
                 self._robot_spec = patch_robot_spec_curobo_fields(self._robot_spec, curobo_meta)
@@ -517,7 +520,8 @@ class ControlV1Backend(_BackendMotion, _BackendObservations):
         if not self._has_ft_sensor:
             dynamics = spec.get("execution_dynamics", {})
             dynamics.pop("probe_speed_cap_trigger", None)
-            dynamics.pop("min_force_contact_arm_rule", None)
+            if not self._supports_force_stops:
+                dynamics.pop("min_force_contact_arm_rule", None)
 
         # Hoist robot identity, modes, and spatial/TCP/gripper geometry to the top
         # (first screen) of robot/robot_spec.json before verbose joint/arm/camera blocks.
@@ -667,19 +671,19 @@ class ControlV1Backend(_BackendMotion, _BackendObservations):
         return ObservationOutcomeV1(observation=obs, frames=frames)
 
 
-    async def observe(self, **kwargs: Any) -> ObservationOutcomeV1 | ObservationOutcomeV2Pilot:
+    async def observe(self, **kwargs: Any) -> ObservationOutcomeV1 | CompactObservationOutcome:
         if self.tool_contract == "clean":
             return await self._observe_v3(ObserveInput(**kwargs))
         if self.tool_contract == "legacy_pilot":
             return await self._observe_pilot(ObserveInputLegacyPilot(**kwargs))
         return await self._run_locked(self._observe_sync, **kwargs)
 
-    async def _observe_pilot(self, req: ObserveInputLegacyPilot) -> ObservationOutcomeV2Pilot:
+    async def _observe_pilot(self, req: ObserveInputLegacyPilot) -> CompactObservationOutcome:
         if req.episode_id is not None and req.episode_id != self.episode_id:
             raise ValueError("episode_id does not match this backend")
         return await self._run_locked(self._observe_pilot_sync, req)
 
-    def _observe_pilot_sync(self, req: ObserveInputLegacyPilot) -> ObservationOutcomeV2Pilot:
+    def _observe_pilot_sync(self, req: ObserveInputLegacyPilot) -> CompactObservationOutcome:
         t0_call = time.monotonic()
         self._call_index += 1
         frames: list[CameraFrame] = []
@@ -703,12 +707,12 @@ class ControlV1Backend(_BackendMotion, _BackendObservations):
             "step": self.env.control_step, "sim_time_s": self.env.sim_time_s,
             "capture_id": payload.get("capture_id"),
         })
-        return ObservationOutcomeV2Pilot(payload, frames)
+        return CompactObservationOutcome(payload, frames)
 
-    async def _observe_v3(self, req: ObserveInput) -> ObservationOutcomeV2Pilot:
+    async def _observe_v3(self, req: ObserveInput) -> CompactObservationOutcome:
         return await self._run_locked(self._observe_v3_sync, req)
 
-    def _observe_v3_sync(self, req: ObserveInput) -> ObservationOutcomeV2Pilot:
+    def _observe_v3_sync(self, req: ObserveInput) -> CompactObservationOutcome:
         self._call_index += 1
         frames: list[CameraFrame] = []
         if req.capture_id is not None:
@@ -748,7 +752,7 @@ class ControlV1Backend(_BackendMotion, _BackendObservations):
             "step": self.env.control_step, "sim_time_s": self.env.sim_time_s,
             "capture_id": payload.get("capture_id"),
         })
-        return ObservationOutcomeV2Pilot(payload, frames)
+        return CompactObservationOutcome(payload, frames)
 
     def _set_controller_sync(self, req: SetControllerInput) -> ControllerResult:
         from .controllers import CUSTOM_CONTROLLER_MODES, build_custom_policy_obs
@@ -1081,7 +1085,7 @@ class ControlV1Backend(_BackendMotion, _BackendObservations):
         peak_force_world_n: list[float] | None = None
         final_force_world_n: list[float] | None = None
         seg_wrenches = seg_buffers.get("wrench") or []
-        seg_ee = seg_buffers.get("ee") or []
+        seg_ee = seg_buffers.get("force_ee" if getattr(self.env, "dual_arm", False) else "ee") or []
         if seg_forces:
             forces_arr = np.asarray(seg_forces, dtype=np.float64).reshape(-1)
             finite_mask = np.isfinite(forces_arr)
@@ -1157,7 +1161,7 @@ class ControlV1Backend(_BackendMotion, _BackendObservations):
         )
         if lean:
             force_measured = self._has_ft_sensor or any(seg_buffers.get("force_measured", ()))
-            return ExecuteOutcomeV3Lean(
+            return CleanExecuteOutcome(
                 result=result, frames=[], report_force_peak=force_measured and max(seg_forces, default=0.0) >= 0.5,
             )
         return ExecuteOutcomeV1(result=result, frames=obs_out.frames)

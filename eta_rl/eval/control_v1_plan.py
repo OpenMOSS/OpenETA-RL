@@ -7,11 +7,14 @@ any cloud scheduler, local wrapper, or GPU runtime.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import dataclasses
 import hashlib
 import json
+import sys
 from collections.abc import Mapping
+from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +26,22 @@ from eta_rl.contracts.catalog import (
 from eta_rl.contracts.fs import canonical_json_bytes
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_DATASETS_DIR = _REPO_ROOT / "datasets" / "control_v1"
+
+
+def _resolve_datasets_dir() -> Path:
+    rel = Path("share/eta-rl/datasets/control_v1")
+    for cand in (_REPO_ROOT / "datasets/control_v1", _REPO_ROOT / rel, Path(sys.prefix) / rel):
+        if (cand / "ood72.json").is_file():
+            return cand
+    with contextlib.suppress(PackageNotFoundError):
+        dist = distribution("eta-rl")
+        for entry in dist.files or ():
+            if entry.as_posix().endswith("share/eta-rl/datasets/control_v1/ood72.json"):
+                return Path(dist.locate_file(entry)).parent
+    return _REPO_ROOT / "datasets/control_v1"
+
+
+_DATASETS_DIR = _resolve_datasets_dir()
 
 CANONICAL_MANIFESTS: dict[str, Path] = {
     "ood72": _DATASETS_DIR / "ood72.json",

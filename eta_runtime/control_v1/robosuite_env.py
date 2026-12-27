@@ -10,12 +10,10 @@ used by ``ObstacleWipeEnv``, running physics & rendering inside an isolated
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 
 from ._subprocess_env import DEFAULT_RPC_TIMEOUT_S
 from ._subprocess_env import SubprocessMujocoControlEnv, _contact_force_safety_note

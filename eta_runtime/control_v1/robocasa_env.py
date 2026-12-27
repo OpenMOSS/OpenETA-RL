@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import contextlib
 import itertools
-import json
 import os
 import re
 import subprocess
@@ -55,7 +54,7 @@ from .wipe_env import (
     PANDA_TORQUE_LIMITS,
 )
 
-# Default GPFS paths on cluster; override via ETA_ROBOCASA_PYTHON.
+# Optional default paths; override via ETA_ROBOCASA_PYTHON.
 DEFAULT_ROBOCASA_PYTHON_CANDIDATES: tuple[Path, ...] = (
 )
 DEFAULT_EXTRA_LIB_DIRS: tuple[Path, ...] = (
@@ -151,10 +150,7 @@ _SINK_LEVER_AXES = (
     "and swinging it along the basin-to-rear direction adjusts temperature."
 )
 
-_STAND_MIXER_HEAD_NOTE = (
-    "Note: the tilt-head is a heavy hinged assembly (~3-4 kg) with joint friction; "
-    "built-in OSC force limits may saturate."
-)
+_STAND_MIXER_HEAD_NOTE = "Note: the tilt-head is a heavy hinged assembly (~3-4 kg) with joint friction."
 
 # Tasks whose native get_ep_meta()["lang"] contains typos or can be safely replaced verbatim,
 # vs tasks whose raw language contains seed-sampled nouns/burners/sides that must be preserved.
@@ -292,11 +288,7 @@ ROBOCASA_AUDITED_CLARIFICATIONS: dict[str, str] = {
     ),
     "FryingPanAdjustment": (
         "Place the pan in contact with the stove on a different burner (pan body origin < 8 cm in XY from burner "
-        "center; note: on a long-handled pan, the body origin is the full pan+handle bounding-box center—shifted "
-        "toward the handle by roughly half the handle length (~5-8 cm) relative to the circular pan disc center—"
-        "so do NOT center only the circular disc on the burner; instead align the pan+handle midpoint over the "
-        "burner by shifting the circular disc ~5-8 cm away from the handle side, placing the disc-to-handle "
-        "junction near the burner center) and rotate that burner's rotary knob into the ON range (0.35 rad <= "
+        "center) and rotate that burner's rotary knob into the ON range (0.35 rad <= "
         "(q mod 2*pi) <= 2*pi - 0.35 rad; gas burners show a flame when ON, electric/glass-top burners do not)."
     ),
     "TurnOffStove": (
@@ -441,7 +433,7 @@ def _sanitize_stove_dial_label(val: str) -> str:
 
 
 def _resolve_robocasa_raw_task_language(meta: Mapping[str, Any]) -> str:
-    """Resolve unmodified upstream RoboCasa ``ep_meta['lang']`` even on legacy worker metadata."""
+    """Resolve original upstream RoboCasa ``ep_meta['lang']`` even on legacy worker metadata."""
     if "raw_task_language" in meta and meta.get("raw_task_language") is not None:
         return str(meta["raw_task_language"]).strip()
     return re.sub(
@@ -875,7 +867,7 @@ class RoboCasaPandaEnv:
         )
 
     def raw_task_description(self) -> str:
-        """Return the unmodified upstream RoboCasa ``ep_meta['lang']`` plus generic safety boilerplate."""
+        """Return the original upstream RoboCasa ``ep_meta['lang']`` plus generic safety boilerplate."""
         raw = str(getattr(self, "_raw_task_language", "") or getattr(self, "task_language", "") or "").strip()
         desc = (raw.rstrip(".") + ".") if raw else f"Complete {self.task_name}."
         return (

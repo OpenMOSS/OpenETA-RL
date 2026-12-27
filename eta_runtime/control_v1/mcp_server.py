@@ -40,7 +40,6 @@ from .controllers import ControllerParams
 from .sandbox import CustomControllerError
 from .schemas import (
     MAX_CODE_CHARS,
-    MAX_FORCE_RETREAT_GRACE,
     MAX_SEGMENT_DURATION_S,
     MIN_SEGMENT_DURATION_S,
     CameraNamesList,
@@ -226,13 +225,7 @@ def _v3_core_schema(
                 if "q_target" in props
                 else "Cartesian .npz ticks."
             )
-        if "stop_conditions" in props:
-            props["stop_conditions"]["description"] = "Early-stop thresholds (pos_tol_m, ori_tol_rad, q_tol_rad, etc.)."
         if "dual_arm" in props:
-            props["dual_arm"]["description"] = (
-                "Dual-arm targets {arm?, left_pose?, right_pose?, gripper_left?, gripper_right?, ...}; "
-                "set duration_s at top level."
-            )
             arms = props["dual_arm"]["properties"]
             for side in ("left", "right"):
                 if supports_ee:
@@ -277,7 +270,7 @@ def _v3_execute_payload(out: ExecuteOutcomeV1, *, enforce_sim_time: bool) -> dic
         payload["remaining_wall_s"] = round(result.remaining_wall_s, 1)
     if enforce_sim_time:
         payload["sim_time_s"] = result.sim_time_end_s
-    if result.tolerance_checked is not None:
+    if result.tolerance_checked:
         payload["waypoints_completed"] = result.waypoints_completed
     for field in ("tolerance_checked", "guard_events", "error"):
         value = getattr(result, field)
@@ -506,8 +499,7 @@ def build_control_v1_server(
             )
         elif supports_direct_torque:
             ft_ctrl_clause = (
-                " With compliance_z=true: XY clip 22 N, Z clip [-24, 28] N (contact [-22, 24] N), "
-                "v_pos_max=0.16 m/s, free-air (f_z < 0.5 N) downward -Z speed 0.06 m/s until contact."
+                " With compliance_z=true: v_pos_max=0.16 m/s, free-air (f_z < 0.5 N) downward -Z speed 0.06 m/s until contact."
                 if has_ft_sensor
                 else ""
             )
@@ -521,9 +513,8 @@ def build_control_v1_server(
                 "qfrc_bias_nm, wrench_raw_world_n_nm; `import control_math`). "
                 "Omitted fields keep prior values (q_null defaults to q_home, k_null=14.0, kd_null=4.0); "
                 "pass q_null when switching joint_pd -> osc/ik_pd to keep posture. "
-                f"Built-in 'osc' caps f_pos_max=45 N (v_pos_max=0.30 m/s).{ft_ctrl_clause} "
-                "See robot/robot_spec.json:osc_builtin_limits & robot_sdk/control_math.py; "
-                "use 'joint_pd' or 'custom_torque' for higher force. "
+                f"Built-in 'osc' v_pos_max=0.30 m/s.{ft_ctrl_clause} "
+                "See robot/robot_spec.json:osc_builtin_limits & robot_sdk/control_math.py. "
                 "Custom code is dry-run validated (fresh live state afterward); invalid code rejected with zero sim advance."
             )
         else:
@@ -581,9 +572,6 @@ def build_control_v1_server(
                         payload["overrides"] = overrides
                 if summary.get("code_sha256"):
                     payload["code_sha256"] = summary["code_sha256"][:8]
-                for key in ("max_downward_contact_command_n", "clamp_warning"):
-                    if key in summary:
-                        payload[key] = summary[key]
                 return _v1_tool_result(payload, omit_structured_content=True)
             return _v1_tool_result(res, omit_structured_content=omit_structured_content)
 
@@ -713,7 +701,8 @@ def build_control_v1_server(
             omit_structured_content=omit_image_sc,
         )
 
-    if not has_ft_sensor:
+    supports_force_stops = getattr(backend, "_supports_force_stops", has_ft_sensor)
+    if not supports_force_stops:
         execute.__annotations__["stop_conditions"] = StopConditionsNoFT | None
     supports_joints = bool(
         backend.can_set_controller or getattr(backend, "_supports_joint_targets", lambda: True)()
@@ -772,7 +761,6 @@ def build_control_v1_server(
             + pose_desc
             + path_desc
             + " Stops do not roll back."
-            " Without tolerance_checked, waypoints_completed counts scheduled segments; check state for convergence."
             " State and segment for robot_sdk.read_segment."
             " Timing/guards in robot/robot_spec.json."
             + (" " + "; ".join(arm_targets) + "." if arm_targets else "")
@@ -788,8 +776,7 @@ def build_control_v1_server(
                 " Optionally pass gripper='open' or 'close' (binary gripper; numeric widths are thresholded at 0.04 m; "
                 "can also be called without motion targets to actuate fingers in place)."
                 if gripper_mode == "binary"
-                else " Optionally pass gripper='open', 'close', or an opening width in metres within robot_spec.json "
-                "gripper_width_range_m (can also be called without motion targets to actuate fingers in place)."
+                else " Optional gripper (open/close or width in m) also works alone."
             )
             if has_gripper
             else ""
@@ -798,25 +785,19 @@ def build_control_v1_server(
             ""
             if getattr(backend, "_supports_direct_torque", backend.can_set_controller)
             else (
-                " (kinematic/PD backend — see robot/robot_spec.json for supported control_modes; "
-                "for dual-arm robots use dual_arm={left_pose, right_pose, left_q_target, right_q_target, "
-                "left_q_waypoints, right_q_waypoints, gripper_left, gripper_right, arm}; "
+                " (kinematic/PD backend; "
                 "do not mix competing motion fields; for multi-waypoint single-arm SE(3) paths pass "
                 "ee_poses with dual_arm={arm:'left'|'right', gripper_left/gripper_right})."
                 if dual_arm
                 else " (kinematic/PD backend — see robot/robot_spec.json for supported control_modes)."
             )
         )
-        force_stop_clause = (
-            f", max_force_n [{MAX_FORCE_RETREAT_GRACE}], min_force_n [contact-loss floor]"
-            if has_ft_sensor
-            else ""
-        )
+        force_stop_clause = ", max_force_n, min_force_n" if supports_force_stops else ""
         joint_target_clause = (
             (
                 f"q_target, q_waypoints, structured dual_arm targets, or custom_goal "
                 f"(supply joints in full left-then-right order ({arm_dof}-DoF) when dual_arm.arm is omitted/'dual', "
-                f"or selected arm's joints for 'left'/'right'; gripper_left/gripper_right command named grippers). "
+                "else selected arm only). "
                 if dual_arm
                 else f"{arm_dof}-DoF q_target, q_waypoints, or custom_goal. "
             )
@@ -825,20 +806,18 @@ def build_control_v1_server(
         )
         pose_inputs = "ee_poses / dual_arm.*_pose" if dual_arm else "ee_poses"
         ee_lead_clause = (
-            "world-frame SE(3) ee_poses (when duration_s is omitted it defaults to sum(ee_poses[].duration_s) if set, "
-            "else 1.5 s; explicit duration_s must be >= sum(ee_poses[].duration_s)), "
+            "world ee_poses (duration_s defaults to sum(ee_poses[].duration_s) if timed, else 1.5 s), "
             if supports_ee
             else ""
         )
         ee_ctrl_clause = (
-            f"Cartesian poses ({pose_inputs}) run local Cartesian control independently of prior IK calls."
+            f"{pose_inputs} use local Cartesian control."
             if supports_ee
             else ""
         )
         joint_inputs = "q_target/q_waypoints (or dual_arm.*_q_target/*_q_waypoints)" if dual_arm else "q_target/q_waypoints"
         joint_tracking_clause = (
-            f" {joint_inputs} track joint coords directly; q_waypoints_path loads a workspace .npz "
-            "(tick-native, 1-3000 rows, <=2 MiB) or .npy/.json (1-64 rows, <=128 KiB) as the sole motion source."
+            f" {joint_inputs} track joints directly. Use q_waypoints_path alone."
             if supports_joints
             else ""
         )
@@ -848,9 +827,8 @@ def build_control_v1_server(
             f"{ee_ctrl_clause}{joint_tracking_clause}"
             f"{exec_gripper_clause}{exec_backend_clause} "
             f"Optional stop_conditions (pos_tol_m, ori_tol_rad, q_tol_rad{force_stop_clause}); "
-            "without an active target tolerance, waypoints_completed counts scheduled segments executed. "
-            "Safety stops halt motion WITHOUT rolling back world state. Returns residuals, guard_events, "
-            "trace_path (.npz), and dynamic observation."
+            "waypoints_completed is reported only when a target tolerance is checked. "
+            "Stops do not roll back. Returns residuals, guard_events, trace_path and observation."
             + (" Call observe for post-motion camera views." if pilot else "")
         )
     mcp.tool(

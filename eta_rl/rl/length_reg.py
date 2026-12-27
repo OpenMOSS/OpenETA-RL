@@ -29,6 +29,7 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from eta_rl.contracts.episode_summary import infer_task_and_family
+from eta_rl.contracts.stats import is_infra_episode
 
 if TYPE_CHECKING:
     from eta_rl.rl.trajectory_records import SparseTrajectoryInput
@@ -64,55 +65,34 @@ def parse_length_reg_mode(raw: str | None) -> str:
 
 def parse_channel_weights(raw: str | Sequence[float] | None) -> tuple[float, float, float]:
     """Parse channel weights ``(w_think, w_tool, w_content)`` as 3 finite floats >= 0 with sum > 0."""
-    if raw is None:
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
         return DEFAULT_CHANNEL_WEIGHTS
-    if isinstance(raw, str):
-        text = raw.strip()
-        if not text:
-            return DEFAULT_CHANNEL_WEIGHTS
-        parts = [p.strip() for p in text.split(",")]
-        if len(parts) != 3 or any(not p for p in parts):
-            raise ValueError(
-                f"Invalid channel_weights {raw!r}; expected 'w_think,w_tool,w_content'"
-            )
-        try:
-            vals = [float(p) for p in parts]
-        except ValueError as exc:
-            raise ValueError(f"Invalid channel_weights {raw!r}: {exc}") from exc
-    elif isinstance(raw, (list, tuple)):
-        if len(raw) != 3 or any(isinstance(v, bool) for v in raw):
-            raise ValueError(f"Invalid channel_weights {raw!r}; expected 3 floats")
-        try:
-            vals = [float(v) for v in raw]
-        except (TypeError, ValueError) as exc:
-            raise ValueError(f"Invalid channel_weights {raw!r}: {exc}") from exc
-    else:
-        raise ValueError(f"Invalid channel_weights {raw!r}; expected string or 3-tuple")
-    if any(not math.isfinite(v) or v < 0.0 for v in vals) or sum(vals) <= 0.0:
+    items: Sequence[Any] = [p.strip() for p in raw.split(",")] if isinstance(raw, str) else raw
+    if not isinstance(items, (list, tuple)) or len(items) != 3 or any(
+        isinstance(v, bool) or (isinstance(v, str) and not v) for v in items
+    ):
+        raise ValueError(f"Invalid channel_weights {raw!r}; expected 3 floats")
+    try:
+        w0, w1, w2 = (float(v) for v in items)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid channel_weights {raw!r}: {exc}") from exc
+    if not all(math.isfinite(v) and v >= 0.0 for v in (w0, w1, w2)) or (w0 + w1 + w2) <= 0.0:
         raise ValueError(
             f"Invalid channel_weights {raw!r}; expected 3 finite floats >= 0.0 with sum > 0.0"
         )
-    return (vals[0], vals[1], vals[2])
+    return (w0, w1, w2)
 
 
 def parse_min_group_passes(raw: str | int | None) -> int:
     """Validate minimum passing episodes required to activate the group length gate (>= 1)."""
-    if raw is None:
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
         return DEFAULT_MIN_GROUP_PASSES
-    if isinstance(raw, bool):
+    if isinstance(raw, bool) or not isinstance(raw, (int, str)):
         raise ValueError(f"Invalid min_group_passes {raw!r}; expected integer >= 1")
-    if isinstance(raw, int):
-        val = raw
-    elif isinstance(raw, str):
-        text = raw.strip()
-        if not text:
-            return DEFAULT_MIN_GROUP_PASSES
-        try:
-            val = int(text)
-        except ValueError as exc:
-            raise ValueError(f"Invalid min_group_passes {raw!r}; expected integer >= 1") from exc
-    else:
-        raise ValueError(f"Invalid min_group_passes {raw!r}; expected integer >= 1")
+    try:
+        val = int(raw.strip()) if isinstance(raw, str) else raw
+    except ValueError as exc:
+        raise ValueError(f"Invalid min_group_passes {raw!r}; expected integer >= 1") from exc
     if val < 1:
         raise ValueError(f"Invalid min_group_passes {raw!r}; expected integer >= 1")
     return val
@@ -198,7 +178,7 @@ def effort_penalty_slope(
 
 def compute_effective_output_tokens(
     *,
-    output_tokens: int | None,
+    output_tokens: int | float | None,
     channel_counts: tuple[int, int, int, int, int] | None = None,
     weights: tuple[float, float, float] = DEFAULT_CHANNEL_WEIGHTS,
 ) -> float | None:
@@ -208,7 +188,9 @@ def compute_effective_output_tokens(
     consistent with ``output_tokens``, applies ``(w_think, w_tool, w_content)`` with
     ``handoff`` folded into ``content`` and ``stop`` weighted by ``1.0``.
     """
-    if output_tokens is None or isinstance(output_tokens, bool) or int(output_tokens) <= 0:
+    if isinstance(output_tokens, bool) or not isinstance(output_tokens, (int, float)):
+        return None
+    if not math.isfinite(output_tokens) or output_tokens < 1:
         return None
     ep_out = int(output_tokens)
     if channel_counts is not None and sum(channel_counts) == ep_out:
@@ -277,6 +259,8 @@ def apply_group_length_regularization(
     an ``episode_idx``.
     """
     default_mode = parse_length_reg_mode(mode)
+    fixed_weights = parse_channel_weights(weights) if weights is not None else None
+    fixed_min_passes = parse_min_group_passes(min_group_passes) if min_group_passes is not None else None
     has_explicit_ep = any(t.episode_idx is not None for t in trajs)
 
     # Pass 1: collect eligible binary episodes and online passing-set T_eff values.
@@ -284,42 +268,27 @@ def apply_group_length_regularization(
     passing_t_eff: list[float] = []
     for idx, rec in enumerate(records):
         ri = rec.get("reward_info") if isinstance(rec.get("reward_info"), Mapping) else {}
-        is_inf = float(rec.get("is_infra", ri.get("is_infra", 0.0))) >= 0.5
-        if is_inf:
+        infra = rec.get("is_infra", ri.get("is_infra", 0.0))
+        rec_reward = rec.get("reward", ri.get("reward"))
+        raw_reward = rec_reward if ri.get("verifier_reward") is None else ri.get("verifier_reward")
+        if raw_reward is None or is_infra_episode(raw_reward, infra) or (
+            rec_reward is not None and is_infra_episode(rec_reward, infra)
+        ):
             continue
+        raw_v = float(raw_reward)
+
         task_id = str(ri.get("task_id") or ri.get("variant") or "")
         eligible_flag = ri.get("length_reg_eligible")
-        if eligible_flag is not None and not bool(eligible_flag):
-            continue
-        if not _is_binary_task(task_id):
+        if (eligible_flag is not None and not bool(eligible_flag)) or not _is_binary_task(task_id):
             continue
 
         rec_mode = parse_length_reg_mode(ri.get("length_reg_mode") or default_mode)
-        rec_weights = (
-            parse_channel_weights(weights)
-            if weights is not None
-            else parse_channel_weights(ri.get("length_reg_channel_weights"))
-        )
-        rec_min_passes = (
-            parse_min_group_passes(min_group_passes)
-            if min_group_passes is not None
-            else parse_min_group_passes(ri.get("length_reg_min_group_passes"))
-        )
+        rec_weights = fixed_weights or parse_channel_weights(ri.get("length_reg_channel_weights"))
+        rec_min_passes = fixed_min_passes or parse_min_group_passes(ri.get("length_reg_min_group_passes"))
         eff = str(ri.get("reasoning_effort") or rec.get("reasoning_effort") or "medium").strip().lower() or "medium"
 
-        raw_v_obj = ri.get("verifier_reward")
-        if raw_v_obj is None:
-            raw_v_obj = rec.get("reward", ri.get("reward", 0.0))
-        raw_v = float(raw_v_obj)
-
-        raw_out = ri.get("episode_output_tokens")
-        if isinstance(raw_out, bool) or not isinstance(raw_out, (int, float)) or int(raw_out) <= 0:
-            ep_out_int: int | None = None
-        else:
-            ep_out_int = int(raw_out)
-
         t_eff = compute_effective_output_tokens(
-            output_tokens=ep_out_int,
+            output_tokens=ri.get("episode_output_tokens"),
             channel_counts=_extract_channel_counts(ri),
             weights=rec_weights,
         )
@@ -406,7 +375,7 @@ def apply_group_length_regularization(
     new_trajs: list[SparseTrajectoryInput] = []
     for t_idx, traj in enumerate(trajs):
         t_ep = int(traj.episode_idx) if has_explicit_ep and traj.episode_idx is not None else t_idx
-        if float(traj.is_infra) < 0.5 and t_ep in train_reward_by_ep:
+        if t_ep in train_reward_by_ep and not is_infra_episode(traj.reward, traj.is_infra):
             new_trajs.append(dataclasses.replace(traj, reward=train_reward_by_ep[t_ep]))
         else:
             new_trajs.append(traj)

@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=77.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "eta-rl"
 version = "0.1.0"
-description = "ETA-RL: Embodied Agent RLVR Core, Clean MCP Evaluation, and Real-Robot Control Runtime"
+description = "OpenETA-RL: Embodied Agent RLVR Core, Clean MCP Evaluation, and Real-Robot Control Runtime"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.24",
@@ -22,13 +23,13 @@ eval = [
     "starlette>=0.38",
     "uvicorn>=0.30",
     "httpx>=0.27",
-    "mcp>=1.2",
+    "mcp>=2.2,<3",
 ]
 sim = [
     "mujoco>=3.1",
     "starlette>=0.38",
     "uvicorn>=0.30",
-    "mcp>=1.2",
+    "mcp>=2.2,<3",
 ]
 train = [
     "torch>=2.4",
@@ -37,14 +38,15 @@ train = [
 ]
 real-nuc = [
     "franky-control>=2.1.0",
-    "pyrobotiqgripper>=1.0",
     "pyserial>=3.5",
+    "pyrobotiqgripper>=3",
 ]
 real-pc2 = [
+    "jsonschema>=4.20",
     "starlette>=0.38",
     "uvicorn>=0.30",
     "httpx>=0.27",
-    "mcp>=2.0",
+    "mcp>=2.2,<3",
     "opencv-python-headless>=4.8",
 ]
 camera = [
@@ -52,18 +54,31 @@ camera = [
 ]
 dev = [
     "pytest>=8.0",
-    "pytest-asyncio>=0.23",
     "ruff>=0.6",
 ]
+
+[tool.setuptools]
+include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["eta_rl*", "eta_runtime*"]
 
+[tool.setuptools.package-data]
+"eta_rl.harnesses" = ["pi_extensions/pi-cached-compaction/*.ts", "pi_extensions/pi-cached-compaction/package.json"]
+"eta_runtime.control_v1" = ["data/*.json"]
+
+[tool.setuptools.data-files]
+"share/eta-rl/datasets/control_v1" = ["datasets/control_v1/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-q"
 
 [tool.ruff]
 line-length = 120
 target-version = "py310"
+
+[tool.ruff.lint]
+select = ["F", "E9", "B023", "RUF100", "EXE001", "SIM115"]

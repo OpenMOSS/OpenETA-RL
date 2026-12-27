@@ -1,16 +1,11 @@
-"""Comprehensive 6-point hardware & controller audit for FR3 real-robot runtime."""
+"""Comprehensive 6-point hardware & OSC controller audit for FR3 Real-Robot Control."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import sys
 import tempfile
 from pathlib import Path
-
-_REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(_REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT))
 
 import numpy as np
 from PIL import Image
@@ -27,26 +22,15 @@ from eta_runtime.real.pc2.client import NucControlClient
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="6-point hardware and controller audit for FR3 real-robot runtime")
+    ap = argparse.ArgumentParser(description="6-point hardware and controller audit for FR3 Real-Robot Control")
     ap.add_argument("--host", default="172.16.0.2", help="NUC control server host/IP")
     ap.add_argument("--port", type=int, default=4243, help="NUC control server TCP port")
     ap.add_argument("--pc2-config", default="configs/pc2.json", help="PC2 camera config JSON path")
-    ap.add_argument("--mode", default="auto", choices=("auto", "cartesian_impedance", "osc"), help="Controller mode to audit (auto prefers cartesian_impedance when osc is disabled)")
     args = ap.parse_args()
 
     c = NucControlClient(args.host, args.port)
     caps = c.connect()
-    modes = set(caps.get("modes") or ())
-    if args.mode == "auto":
-        mode = "cartesian_impedance" if "cartesian_impedance" in modes else ("osc" if "osc" in modes else str(caps.get("default_mode", "cartesian_impedance")))
-    else:
-        mode = args.mode
-    if mode not in modes:
-        raise RuntimeError(f"Requested mode {mode!r} is disabled on NUC (enabled={sorted(modes)})")
-    if mode == "osc":
-        c.configure({"mode": "osc", "kp_pos": [500.0, 500.0, 500.0], "kp_ori": [300.0, 300.0, 300.0], "k_null": 5.0})
-    else:
-        c.configure({"mode": "cartesian_impedance", "kp_pos": [2200.0, 2200.0, 2200.0], "kp_ori": [160.0, 160.0, 80.0], "k_null": 2.0})
+    c.configure({"mode": "osc", "kp_pos": [550.0, 550.0, 550.0], "kp_ori": [600.0, 600.0, 3800.0], "k_null": 5.0})
 
     with tempfile.TemporaryDirectory() as td:
         tdp = Path(td)

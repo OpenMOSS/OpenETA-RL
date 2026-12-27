@@ -601,7 +601,14 @@ def _append_plan_segment(
     return seg_end
 
 
-def _native_plan_failure_detail(res: Any, *, explain_feasibility: bool = False) -> str:
+def _native_plan_failure_detail(
+    res: Any,
+    *,
+    explain_feasibility: bool = False,
+    ik_dof: int | None = None,
+    reference_q: np.ndarray | None = None,
+    periodic_mask: np.ndarray | None = None,
+) -> str:
     """Format native cuRobo planner status and TrajOpt metrics when present."""
     if res is None:
         return ""
@@ -611,19 +618,24 @@ def _native_plan_failure_detail(res: Any, *, explain_feasibility: bool = False) 
         parts.append(f"status={getattr(status, 'value', status)}")
     feasible = getattr(res, "feasible", None)
     feasible_mask: np.ndarray | None = None
-    is_feasible_flag: bool | None = None
+    q = None
     if feasible is not None:
         try:
-            f_arr = np.asarray(
-                feasible.detach().cpu().numpy() if hasattr(feasible, "detach") else feasible, dtype=bool
-            ).reshape(-1)
+            f_arr = _array(feasible)
             is_feasible = bool(f_arr.any())
-            is_feasible_flag = is_feasible
             if is_feasible:
-                feasible_mask = f_arr
+                feasible_mask = f_arr.astype(bool, copy=False)
             parts.append(f"feasible={is_feasible}")
             if explain_feasibility and is_feasible:
                 parts.append("constraint-feasible candidate missed pose tolerance")
+                # Only the ranked solution shares indices with feasible and the pose errors.
+                if ik_dof and f_arr.dtype == bool:
+                    solution = getattr(res, "solution", None)
+                    if solution is None:
+                        solution = getattr(getattr(res, "js_solution", None), "position", None)
+                    joints = _array(solution)
+                    if joints.shape == (*f_arr.shape, ik_dof) and joints.dtype.kind in "fiu":
+                        q = joints[f_arr]
         except Exception:
             pass
     pos_arr: np.ndarray | None = None
@@ -632,11 +644,13 @@ def _native_plan_failure_detail(res: Any, *, explain_feasibility: bool = False) 
         val = getattr(res, attr, None)
         if val is not None:
             try:
-                arr = np.asarray(
-                    val.detach().cpu().numpy() if hasattr(val, "detach") else val, dtype=np.float64
-                ).reshape(-1)
-                if feasible_mask is not None and feasible_mask.size == arr.size:
-                    arr = arr[feasible_mask]
+                arr = _array(val, np.float64)
+                if feasible_mask is not None:
+                    if arr.shape != feasible_mask.shape:
+                        q = None
+                    if arr.size == feasible_mask.size:
+                        arr = arr.reshape(-1)[feasible_mask.reshape(-1)]
+                arr = arr.reshape(-1)
                 if attr == "position_error":
                     pos_arr = arr
                 else:
@@ -645,10 +659,16 @@ def _native_plan_failure_detail(res: Any, *, explain_feasibility: bool = False) 
                 pass
     if pos_arr is not None and rot_arr is not None and pos_arr.size == rot_arr.size and pos_arr.size > 0:
         fin = np.isfinite(pos_arr) & np.isfinite(rot_arr)
+        if q is not None:
+            q_fin = fin & np.isfinite(q).all(axis=-1)
+            if np.any(q_fin):
+                fin = q_fin
+            else:
+                q = None
         if np.any(fin):
             p_fin = pos_arr[fin]
             r_fin = rot_arr[fin]
-            if is_feasible_flag is not True:
+            if feasible_mask is None:
                 nonzero = (p_fin != 0.0) | (r_fin != 0.0)
                 if np.any(nonzero):
                     p_fin, r_fin = p_fin[nonzero], r_fin[nonzero]
@@ -659,6 +679,13 @@ def _native_plan_failure_detail(res: Any, *, explain_feasibility: bool = False) 
                 best_idx = int(np.argmin(p_fin + 0.1 * r_fin))
                 parts.append(f"pos_err={float(p_fin[best_idx]):.4f}m")
                 parts.append(f"rot_err={float(r_fin[best_idx]):.4f}")
+                if q is not None:
+                    q_best = np.asarray(q[fin][best_idx], dtype=np.float64)
+                    if periodic_mask is not None and reference_q is not None and q_best.size == len(periodic_mask):
+                        ref = np.asarray(reference_q, dtype=np.float64).reshape(-1)[: q_best.size]
+                        if ref.size == q_best.size:
+                            q_best = lift_periodic_nearest(q_best, ref, periodic_mask)
+                    parts.append(f"feasible_q={q_best.tolist()}")
     elif pos_arr is not None and rot_arr is None:
         fin = pos_arr[np.isfinite(pos_arr)]
         if fin.size:
@@ -983,6 +1010,7 @@ class LocalCuroboV09Backend(_LocalCuroboBackend):
         )
         self._planner = self._MotionPlanner(mp_cfg)
         self._kin = self._planner.kinematics
+        self._lib_sphere_links = None
         self._last_lib_scene_key = None
         rcfg = self._planner.config.ik_solver_config.robot_config
         checker_options = (
@@ -1779,6 +1807,10 @@ class LocalCuroboV09Backend(_LocalCuroboBackend):
             "quaternion": _lib_array(poses.quaternion),
             "robot_spheres": _lib_array(state.robot_spheres) if compute_spheres else None,
         }
+        if out["robot_spheres"] is not None:
+            if getattr(self, "_lib_sphere_links", None) is None:
+                self._lib_sphere_links = self._sphere_link_names(state.robot_spheres.shape[-2])
+            out["sphere_links"] = self._lib_sphere_links
         if compute_jacobian:
             jac = getattr(state, "tool_jacobians", None)
             if jac is not None and tool_frames is not None and orig_frames and list(tool_frames) != orig_frames:
@@ -1993,12 +2025,14 @@ class LocalCuroboV09Backend(_LocalCuroboBackend):
                 f"expected {self.dof} active robot joints in seed_q ({self.joint_names}), "
                 f"got {seed.shape[-1]}"
             )
+        if planner_ik and num_ik_seeds is not None:
+            num_seeds = num_ik_seeds
+        num_seeds = max(num_seeds, return_seeds, seed.shape[1] if seed is not None else 1)
         planner_ref = None
         if planner_ik:
-            eff_seeds = int(num_ik_seeds if num_ik_seeds is not None else num_seeds)
             planner_ref = self._get_or_create_lib_planner_locked(
                 scene_dict=scene_dict,
-                num_ik_seeds=num_ik_seeds if num_ik_seeds is not None else (None if num_seeds == 32 else num_seeds),
+                num_ik_seeds=num_seeds,
                 num_trajopt_seeds=num_trajopt_seeds,
                 position_tolerance=position_tolerance,
                 orientation_tolerance=orientation_tolerance,
@@ -2021,7 +2055,7 @@ class LocalCuroboV09Backend(_LocalCuroboBackend):
                     id(checker_ref),
                     target_batch,
                     bucket_goalset,
-                    eff_seeds,
+                    num_seeds,
                     float(position_tolerance),
                     float(orientation_tolerance),
                     float(optimizer_collision_activation_distance),
@@ -2044,7 +2078,7 @@ class LocalCuroboV09Backend(_LocalCuroboBackend):
                         InverseKinematicsCfg,
                         target_batch,
                         max_goalset=bucket_goalset,
-                        num_seeds=eff_seeds,
+                        num_seeds=num_seeds,
                         position_tolerance=float(position_tolerance),
                         orientation_tolerance=float(orientation_tolerance),
                         optimizer_collision_activation_distance=float(optimizer_collision_activation_distance),
@@ -2375,7 +2409,13 @@ class LocalCuroboV09Backend(_LocalCuroboBackend):
                 q_arr, p_list, q_list, reference_q=orig_seed,
             )
         else:
-            detail = _native_plan_failure_detail(res, explain_feasibility=True)
+            detail = _native_plan_failure_detail(
+                res,
+                explain_feasibility=True,
+                ik_dof=self.dof,
+                reference_q=orig_seed,
+                periodic_mask=self._periodic_mask_or_none(),
+            )
             q_free = self._solve_unconstrained_ik_q_locked((target_pos_base, target_quat_wxyz_base), local_seed)
             if q_free is not None:
                 self._last_colliding_links = {}

@@ -1,4 +1,4 @@
-"""Trajectory result records and the sparse int32+bf16 top-K codec."""
+"""Trajectory result records and the sparse int32+fp16 top-K codec."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ _MASK_FIELDS = ("response_mask", "tool_call_error_mask", "repetition_mask")
 
 
 class BusError(RuntimeError):
-    """Base error for GPFS trajectory bus operations."""
+    """Base error for trajectory bus operations."""
 
 
 class CodecAlignmentError(BusError):
@@ -70,7 +70,7 @@ def classify_group(
     valid = [
         float(r)
         for r, inf in zip(rewards, infra_flags)
-        if float(inf) < 0.5 and math.isfinite(float(r)) and float(r) != -999.0
+        if math.isfinite(inf) and inf < 0.5 and math.isfinite(float(r)) and float(r) != -999.0
     ]
     total = len(rewards)
     if not valid:
@@ -107,7 +107,7 @@ def classify_group(
 
 @dataclass(frozen=True)
 class SparseTrajectoryInput:
-    """Single trajectory payload prior to sparse ``int32+bf16`` group packing."""
+    """Single trajectory payload prior to sparse ``int32+fp16`` group packing."""
 
     prompt_ids: Sequence[int]
     response_ids: Sequence[int]
@@ -136,7 +136,7 @@ class UnpackedTrajectory:
     repetition_mask: torch.Tensor       # uint8 [R]
     rollout_log_probs: torch.Tensor     # float32 [R]
     topk_ids: torch.Tensor              # int32 [R, K]
-    topk_log_probs: torch.Tensor        # bfloat16 [R, K]
+    topk_log_probs: torch.Tensor        # archive dtype [R, K] (FP16 or legacy BF16)
     lm_positions_nnz: torch.Tensor      # int32 [nnz], each = prompt_len - 1 + resp_idx
     nnz_resp_indices: torch.Tensor      # int32 [nnz]
     multi_modal_bytes: bytes
@@ -436,7 +436,7 @@ def read_safetensors_total_seq_tokens(path: str | Path) -> int | None:
 
 
 def apply_legacy_token_byte_size(control_dir: Path, rec: dict[str, Any]) -> None:
-    """When opt-in ``legacy_token_byte_size.json`` exists, set GPFS ``byte_size`` to ``total_seq_tokens``."""
+    """When opt-in ``legacy_token_byte_size.json`` exists, set bus ``byte_size`` to ``total_seq_tokens``."""
     toks = int(rec.get("total_seq_tokens") or 0)
     if toks > 0 and (control_dir / "legacy_token_byte_size.json").is_file():
         rec.setdefault("file_byte_size", int(rec.get("byte_size") or 0))
@@ -670,15 +670,23 @@ def _unpack_mask_bits(tensors: dict[str, torch.Tensor], key: str, length: int) -
     return np.unpackbits(tensors[key].numpy(), bitorder="little")[:length] if length else np.zeros(0, dtype=np.uint8)
 
 
+def fp16_topk_log_probs(values: torch.Tensor) -> torch.Tensor:
+    """Saturate finite negatives in FP32 (BF16 rounds -65504 to -65536). Keep -inf padding."""
+    if values.dtype == torch.float16:
+        return values
+    lp = values.float()
+    return torch.where(lp.isneginf(), lp, lp.clamp_min(torch.finfo(torch.float16).min)).half()
+
+
 def pack_sparse_group_tensors(
     trajectories: Sequence[SparseTrajectoryInput],
     *,
     topk: int = DEFAULT_TOPK,
 ) -> dict[str, torch.Tensor]:
-    """Pack an episode group into sparse ``int32+bf16`` tensors for safetensors.
+    """Pack an episode group into sparse ``int32+fp16`` tensors for safetensors.
 
     Only trainable positions (``response_mask == 1``) store ``rollout_log_probs``,
-    ``topk_ids_nnz`` (``int32``), and ``topk_log_probs_nnz`` (``bfloat16``),
+    ``topk_ids_nnz`` (``int32``), and ``topk_log_probs_nnz`` (``float16``),
     paired with explicit ``lm_positions_nnz = prompt_len - 1 + resp_idx`` checks.
     """
     if not trajectories:
@@ -726,7 +734,7 @@ def pack_sparse_group_tensors(
                 f"traj[{idx}].rollout_log_probs shape {tuple(lp_arr.shape)} != ({r_len},)"
             )
         tk_ids_t = torch.as_tensor(traj.topk_ids, dtype=torch.int32)
-        tk_lp_t = torch.as_tensor(traj.topk_log_probs, dtype=torch.bfloat16)
+        tk_lp_t = torch.as_tensor(traj.topk_log_probs)
 
         if tk_ids_t.ndim != 2 or tk_ids_t.shape[1] != topk:
             raise CodecAlignmentError(
@@ -755,7 +763,8 @@ def pack_sparse_group_tensors(
             raise ValueError(
                 f"traj[{idx}] (episode_idx={traj.episode_idx}) contains non-finite active rollout_log_probs"
             )
-        # -inf is legal top-K padding; NaN/+inf poison exp() in PEAR score-centering.
+        tk_lp_nnz = fp16_topk_log_probs(tk_lp_nnz)
+        # Validate after rounding so even positive overflow is rejected.
         if int(tk_lp_nnz.numel()) > 0 and bool((torch.isnan(tk_lp_nnz) | torch.isposinf(tk_lp_nnz)).any().item()):
             raise ValueError(
                 f"traj[{idx}] (episode_idx={traj.episode_idx}) contains NaN/+inf active topk_log_probs"
@@ -794,7 +803,7 @@ def pack_sparse_group_tensors(
         **{f"{name}_bits": _pack_mask_bits(chunks) for name, chunks in mask_chunks.items()},
         "rollout_log_probs_nnz": torch.cat(lp_nnz_chunks) if total_nnz > 0 else torch.zeros(0, dtype=torch.float32),
         "topk_ids_nnz": torch.cat(topk_ids_nnz_chunks, dim=0) if total_nnz > 0 else torch.zeros((0, topk), dtype=torch.int32),
-        "topk_log_probs_nnz": torch.cat(topk_lp_nnz_chunks, dim=0) if total_nnz > 0 else torch.zeros((0, topk), dtype=torch.bfloat16),
+        "topk_log_probs_nnz": torch.cat(topk_lp_nnz_chunks, dim=0) if total_nnz > 0 else torch.zeros((0, topk), dtype=torch.float16),
         "lm_positions_nnz": torch.cat(lm_pos_nnz_chunks) if total_nnz > 0 else torch.zeros(0, dtype=torch.int32),
         "resp_indices_nnz": torch.cat(resp_idx_nnz_chunks) if total_nnz > 0 else torch.zeros(0, dtype=torch.int32),
         "multi_modal_bytes": mm_tensor,
@@ -828,7 +837,7 @@ def unpack_sparse_group_tensors(
                 f"episode_indices length ({len(ep_indices)}) != row count ({n_rows})"
             )
     else:
-        # Backward-compatible default for legacy legacy..legacy safetensors without episode_indices.
+        # Backward-compatible default for safetensors without episode_indices.
         ep_indices = list(range(n_rows))
 
     if "chain_indices" in tensors:
@@ -869,16 +878,11 @@ def unpack_sparse_group_tensors(
         raise CodecAlignmentError(f"prompt_ids length {int(p_all.numel())} != sum(prompt_lens) {total_prompt}")
     if int(r_all.numel()) != total_resp:
         raise CodecAlignmentError(f"response_ids length {int(r_all.numel())} != sum(response_lens) {total_resp}")
-    if int(resp_mask_flat.shape[0]) != total_resp:
-        raise CodecAlignmentError("Bitpacked response_mask shorter than sum(response_lens)")
-    if not (
-        int(lp_nnz_all.numel())
-        == int(tk_ids_nnz_all.shape[0])
-        == int(tk_lp_nnz_all.shape[0])
-        == int(lm_pos_nnz_all.numel())
-        == int(r_idx_nnz_all.numel())
-        == total_nnz
-    ):
+    if any(mask.size != total_resp for mask in (resp_mask_flat, err_mask_flat, rep_mask_flat)):
+        raise CodecAlignmentError("Bitpacked mask shorter than sum(response_lens)")
+    if tk_ids_nnz_all.shape != (total_nnz, topk) or tk_lp_nnz_all.shape != (total_nnz, topk):
+        raise CodecAlignmentError(f"Packed top-K tensors must have shape ({total_nnz}, {topk})")
+    if not (lp_nnz_all.shape == lm_pos_nnz_all.shape == r_idx_nnz_all.shape == (total_nnz,)):
         raise CodecAlignmentError(f"Packed nnz tensor length mismatch against sum(nnz_counts)={total_nnz}")
     if len(mm_all) != total_mm:
         raise CodecAlignmentError(f"multi_modal_bytes length {len(mm_all)} != sum(multi_modal_lens) {total_mm}")
@@ -923,14 +927,13 @@ def unpack_sparse_group_tensors(
 
         dense_lp = torch.zeros(r_len, dtype=torch.float32)
         dense_tk_ids = torch.zeros((r_len, topk), dtype=torch.int32)
-        dense_tk_lp = torch.zeros((r_len, topk), dtype=torch.bfloat16)
+        # Keep legacy BF16 archives readable without a lossy intermediate cast.
+        dense_tk_lp = tk_lp_nnz_all.new_zeros((r_len, topk))
         if nnz > 0:
             idx_long = r_idx_nnz.to(dtype=torch.long)
             dense_lp.index_copy_(0, idx_long, lp_nnz_all[n_off : n_off + nnz])
             dense_tk_ids.index_copy_(0, idx_long, tk_ids_nnz_all[n_off : n_off + nnz])
-            dense_tk_lp.index_copy_(
-                0, idx_long, tk_lp_nnz_all[n_off : n_off + nnz].to(dtype=dense_tk_lp.dtype)
-            )
+            dense_tk_lp.index_copy_(0, idx_long, tk_lp_nnz_all[n_off : n_off + nnz])
 
         out.append(
             UnpackedTrajectory(

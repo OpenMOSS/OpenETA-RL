@@ -15,7 +15,7 @@ from typing import Any, Callable, Iterator
 
 
 def fsync_dir(directory: str | Path) -> None:
-    """Fsync a directory descriptor so atomic renames are durable on POSIX/GPFS."""
+    """Fsync a directory descriptor so atomic renames are durable on POSIX and shared filesystems."""
     fd = os.open(os.fspath(directory), os.O_RDONLY | os.O_DIRECTORY)
     try:
         os.fsync(fd)

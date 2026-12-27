@@ -66,7 +66,6 @@ ROBOT_SDK_TOPLEVEL_FILES: tuple[str, ...] = (
     "vision.py",
     "controllers.py",
     "_robotwin_control.py",
-    "_ood_bench_control.py",
     "verifier.py",
 )
 ROBOT_SDK_SUBDIRS: tuple[str, ...] = ("curobo_client_pkg",)

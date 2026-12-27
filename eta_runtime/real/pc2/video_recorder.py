@@ -48,7 +48,7 @@ def _spawn_ffmpeg(path: Path, width: int, height: int, fps: float) -> subprocess
         "+faststart",
         str(path),
     ]
-    return subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
 class TriCamRecorder:
@@ -64,8 +64,6 @@ class TriCamRecorder:
         self._procs: dict[str, subprocess.Popen[bytes]] = {}
         self._sizes: dict[str, tuple[int, int]] = {}
         self._tricam_proc: subprocess.Popen[bytes] | None = None
-        self._tricam_order: list[str] = []
-        self._last_tiles: dict[str, np.ndarray] = {}
         self.frames_written = 0
         self.errors: list[str] = []
         self._thread = threading.Thread(
@@ -82,11 +80,9 @@ class TriCamRecorder:
                     self.out_dir / f"{name}.mp4", w, h, self.fps
                 )
         if self._tricam_proc is None and bgr_frames:
-            all_known = list(getattr(self.cameras, "cameras", {}).keys()) or list(bgr_frames.keys())
-            ordered = [k for k in CAM_ORDER if k in all_known] + [k for k in all_known if k not in CAM_ORDER]
-            self._tricam_order = ordered
+            n = len([k for k in CAM_ORDER if k in bgr_frames]) or len(bgr_frames)
             self._tricam_proc = _spawn_ffmpeg(
-                self.out_dir / "tricam.mp4", 640 * len(self._tricam_order), 360, self.fps
+                self.out_dir / "tricam.mp4", 640 * n, 360, self.fps
             )
 
     def _write_frames(self, bgr_frames: dict[str, np.ndarray], elapsed_s: float) -> None:
@@ -99,16 +95,10 @@ class TriCamRecorder:
                     frame = cv2.resize(frame, (w, h))
                 proc.stdin.write(frame.tobytes())
         if self._tricam_proc is not None and self._tricam_proc.stdin is not None:
+            ordered = [k for k in CAM_ORDER if k in bgr_frames] or list(bgr_frames)
             tiles = []
-            for name in self._tricam_order:
-                if name in bgr_frames:
-                    tile = cv2.resize(bgr_frames[name], (640, 360))
-                    self._last_tiles[name] = tile
-                elif name in self._last_tiles:
-                    tile = self._last_tiles[name].copy()
-                else:
-                    tile = np.zeros((360, 640, 3), dtype=np.uint8)
-                tile = tile.copy()
+            for name in ordered:
+                tile = cv2.resize(bgr_frames[name], (640, 360))
                 cv2.putText(
                     tile,
                     f"{name}  t={elapsed_s:.1f}s",

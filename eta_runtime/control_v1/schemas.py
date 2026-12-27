@@ -465,8 +465,7 @@ class SetControllerInput(_StrictModel):
     mode: Literal["osc", "ik_pd", "joint_pd", "custom_torque", "custom", "default"] = Field(
         description=(
             "Controller family: on direct-torque robots: 'osc' (dynamic-consistent operational-space control + "
-            "null-space + optional Z force control; built-in caps f_pos_max=45 N, v_pos_max=0.30 m/s, or "
-            "XY<=22 N / Z in [-24,28] N when compliance_z=true — see robot_spec.json:osc_builtin_limits & "
+            "null-space + optional Z force control; v_pos_max=0.30 m/s — see robot_spec.json:osc_builtin_limits & "
             "robot_sdk/control_math.py), 'ik_pd' (null-space IK + joint PD + optional Z force compliance), "
             "'joint_pd' (direct 7-DoF joint PD, no OSC task-space force clip), or 'custom' / 'custom_torque' "
             "(model-authored Python compute_action(obs, goal) -> dict or legacy compute_torque(obs, goal) -> "
@@ -506,8 +505,7 @@ class SetControllerInput(_StrictModel):
     compliance_z: bool | None = Field(
         default=None,
         description=(
-            "When true in 'osc', clips XY force to +/-22 N, Z force to [-24, 28] N (contact [-22, 24] N), "
-            "and v_pos_max to 0.16 m/s; with force_target_z_n set, replaces stiff Z position servo with "
+            "When true in 'osc', limits v_pos_max to 0.16 m/s; with force_target_z_n set, replaces stiff Z position servo with "
             "compliant force control and free-air (f_z < 0.5 N) downward -Z speed is capped at 0.06 m/s until contact (f_z >= 0.5 N)."
         ),
     )
@@ -624,9 +622,8 @@ class StopConditionsNoFT(_StrictModel):
 
 
 MAX_FORCE_RETREAT_GRACE = (
-    "If force is already >= max_force_n at segment start, a one-shot retreat grace suppresses the "
-    "stop for up to 8 steps while force stays <= 110% of the starting force plus 2 N "
-    "(re-arms once force drops below max_force_n, or < 2.5 N when omitted)."
+    "If initial force >= max_force_n, defer stop once for up to 8 steps at <= 110% of the starting force "
+    "plus 2 N. Rearm below limit (<2.5 N if omitted) or if execute starts >=1 N below the last grace start."
 )
 
 
@@ -638,7 +635,7 @@ class StopConditions(StopConditionsNoFT):
         ge=0.5,
         le=120.0,
         description=(
-            "Return control early when measured EE force norm >= max_force_n (up to 120 N). "
+            "Stop at force norm >= max_force_n. "
             "When <= 0.8 * runner_force_guard_n in 'osc'/'ik_pd', caps EE probe speed to 0.05 m/s. "
             + MAX_FORCE_RETREAT_GRACE
         ),
@@ -648,7 +645,7 @@ class StopConditions(StopConditionsNoFT):
         ge=0.0,
         le=100.0,
         description=(
-            "Return control early if measured EE force norm drops below min_force_n after contact arms "
+            "Stop below min_force_n after contact "
             "(arms once force >= max(2.5, min_force_n + 0.5) N for 2 consecutive steps or at segment start)."
         ),
     )
@@ -787,21 +784,17 @@ class ExecuteInput(_StrictModel):
         validation_alias=AliasChoices("q_waypoints_path", "trajectory_path"),
         description=(
             "Workspace-relative .npz, .npy, or .json trajectory (alias: trajectory_path). "
-            ".npy/.json accept 1..64 joint rows (up to 128 KiB); tick-native .npz accepts 1..3000 rows "
-            "(up to 2 MiB) with either 'q' (joint angles) OR Cartesian 'ee_pos' ([T,3]) + optional "
+            ".json: 1..64 joint rows, <=128 KiB. .npy joints or tick-native .npz: 1..3000 rows, <=2 MiB. "
+            ".npz: 'q' (joints) or 'ee_pos' ([T,3]) + optional "
             "'ee_quat_wxyz' ([T,4]), plus optional 'dt_s'/'timestamps_s' and per-tick "
             "'gripper'/'gripper_left'/'gripper_right' bypassing arc-length warp, 85% ramp, and duration floor."
-            " Top-level only (never inside dual_arm); for dual-arm robots pair single-arm plans with "
+            " Top-level only (never inside dual_arm). Pair single-arm plans with "
             "dual_arm={'arm': 'left'|'right'} (or 'dual'/omitted for full bimanual plans)."
         ),
     )
     dual_arm: DualArmGoal | None = Field(
         default=None,
-        description=(
-            "Optional structured bimanual target (left_pose/right_pose, left_q_target/right_q_target, "
-            "left_q_waypoints/right_q_waypoints, gripper_left/gripper_right, arm) for dual-arm robots; "
-            "keep q_waypoints_path at top-level with dual_arm.arm."
-        ),
+        description="Bimanual targets; keep q_waypoints_path at top-level with dual_arm.arm.",
     )
     custom_goal: dict[str, Any] | None = Field(
         default=None,

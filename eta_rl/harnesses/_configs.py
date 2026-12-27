@@ -7,6 +7,7 @@ import contextlib
 import json
 import os
 import re
+import shutil
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -639,7 +640,7 @@ hooks = []
 [loop_control]
 max_steps_per_turn = {eff_max_steps_per_turn}
 max_attempts_per_step = 8
-reserved_context_size = {int(reserved_context_size)}
+reserved_context_size = {min(int(reserved_context_size), context_window // 2)}
 compaction_trigger_ratio = {eff_compaction_trigger_ratio:.2f}
 
 [watch]
@@ -663,7 +664,7 @@ api_key = {_quote(api_key or 'EMPTY')}
 provider = {_quote(provider)}
 model = {_quote(model_name)}
 max_context_size = {int(context_window)}
-max_output_size = {eff_max_output}
+max_output_size = {min(eff_max_output, context_window // 4)}
 reasoning_key = "reasoning_content"
 capabilities = ["image_in", "thinking"]
 """
@@ -711,6 +712,11 @@ def build_kimi_agent_md(sys_prompt: str) -> str:
 def prepare_kimi(cfg: HarnessConfig, bin_path: str) -> HarnessLaunch:
     kimi_home = cfg.client_cfg_dir / "kimi_home"
     kimi_home.mkdir(parents=True, exist_ok=True)
+    # Avoid Kimi's offline installer without changing sandbox permissions.
+    cached_rg = kimi_home / "bin" / "rg"
+    if not os.path.lexists(cached_rg) and (rg := shutil.which("rg")):
+        cached_rg.parent.mkdir(exist_ok=True)
+        cached_rg.symlink_to(Path(rg).resolve())
     skills_dir = kimi_home / "empty_skills"
     skills_dir.mkdir(exist_ok=True)
     agent_md = kimi_home / "agent.md"
@@ -718,9 +724,8 @@ def prepare_kimi(cfg: HarnessConfig, bin_path: str) -> HarnessLaunch:
     cfg._write_secret_file(kimi_home / "config.toml", build_kimi_config_toml(
         provider=cfg.provider, base_url=cfg.base_url, model_name=cfg.model_name, api_key=cfg.api_key,
         max_steps_per_turn=cfg.max_turns, context_window=cfg.context_window,
-        max_output_size=DEFAULT_MAX_OUTPUT_TOKENS,
-        reserved_context_size=max(DEFAULT_COMPACTION_RESERVE_TOKENS, cfg.context_window // 2),
-        compaction_trigger_ratio=0.50,
+        reserved_context_size=DEFAULT_MAX_OUTPUT_TOKENS + DEFAULT_COMPACTION_RESERVE_TOKENS,
+        compaction_trigger_ratio=0.80,
     ))
     cfg._write_secret_file(kimi_home / "mcp.json", json.dumps(build_kimi_mcp_json(
         mcp_server_key=cfg.mcp_server_key, mcp_url=cfg.mcp_url, mcp_token=cfg.mcp_token,
@@ -1001,7 +1006,7 @@ def _deepseek_effective_max_tokens(
     ctx = int(context_window)
     if ctx >= 200_000:
         return min(int(max_output_tokens), 65536)
-    return min(int(max_output_tokens), 32768, max(16384, ctx // 4))
+    return min(int(max_output_tokens), 32768, ctx // 4)
 
 
 def build_deepseek_harness_patch_yaml(
@@ -1019,13 +1024,11 @@ def build_deepseek_harness_patch_yaml(
     http_timeout_ms: int = DEFAULT_HTTP_IDLE_TIMEOUT_MS,
 ) -> str:
     """Build Cordis ``--patch`` YAML layering OpenAI-compatible Gateway & MCP onto ``dsh --profile sdk-minimal``."""
-    eff_max_tokens = (
-        _deepseek_effective_max_tokens(context_window)
-        if max_tokens is None
-        else int(max_tokens)
+    eff_max_tokens = _deepseek_effective_max_tokens(
+        context_window, DEFAULT_MAX_OUTPUT_TOKENS if max_tokens is None else max_tokens,
     )
     eff_http_timeout_ms = int(http_timeout_ms)
-    eff_headroom_tokens = max(8192, min(32768, int(context_window) // 8))
+    eff_headroom_tokens = min(32768, int(context_window) // 8)
     # sdk-minimal's persistent PTY needs to enumerate /proc, which the episode
     # Landlock rules intentionally deny. Compose stock one-shot Bash instead.
     return f"""- insert:
@@ -1103,10 +1106,10 @@ def build_deepseek_harness_patch_yaml(
   disabled: true
 - id: compaction-basic
   config:
-    thresholdRatio: 0.55
+    thresholdRatio: 0.80
     headroomTokens: {eff_headroom_tokens}
-    retainTokens: {DEFAULT_COMPACTION_KEEP_RECENT_TOKENS}
-    maxTokens: 16384
+    retainTokens: {min(DEFAULT_COMPACTION_KEEP_RECENT_TOKENS, eff_headroom_tokens)}
+    maxTokens: {min(16384, eff_headroom_tokens)}
 - id: session-title
   disabled: true
 - id: session-log-deepseek

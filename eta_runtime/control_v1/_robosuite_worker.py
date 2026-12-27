@@ -14,12 +14,12 @@ import traceback
 import xml.etree.ElementTree as ET
 from typing import Any, Callable
 
-# Reserve real binary stdout before any MuJoCo / robosuite import prints warnings.
-_PROTO_OUT = os.fdopen(os.dup(1), "wb", buffering=0)
-os.dup2(2, 1)
-sys.stdout = sys.stderr
-
 if __name__ == "__main__":
+    # Reserve binary stdout for the worker protocol before importing dependencies.
+    _PROTO_OUT = os.fdopen(os.dup(1), "wb", buffering=0)
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
+
     if __package__:
         from ._owner_pid_watchdog import install_owner_pid_watchdog
     else:

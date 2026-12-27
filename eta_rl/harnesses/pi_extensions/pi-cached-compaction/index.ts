@@ -126,7 +126,7 @@ function walkQwenVlNeutralize(v: unknown): { value: unknown; changed: boolean } 
 }
 
 function neutralizeQwenVlPayload(payload: Payload): Payload {
-	if (typeof payload.model !== "string" || !payload.model.includes("Qwen3.8-27B")) return payload;
+	if (typeof payload.model !== "string" || !/(?:Qwen3\.8-27B|ETA-RL-27B)/i.test(payload.model)) return payload;
 	const r = walkQwenVlNeutralize(payload);
 	return r.changed ? (r.value as Payload) : payload;
 }

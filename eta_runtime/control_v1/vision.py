@@ -15,6 +15,8 @@ from typing import Any, Sequence
 import numpy as np
 
 from .control_math import (
+    _capture_id,
+    _load_rgb_array,
     camera_ray,
     intersect_plane,
     parse_manifest_camera,
@@ -32,7 +34,8 @@ def _resolve_latest_capture_id(obs_dir: Path) -> str:
         try:
             snap = json.loads(state_path.read_text(encoding="utf-8"))
             cid = snap.get("last_capture_id") or (snap.get("state") or {}).get("last_capture_id")
-            if isinstance(cid, str) and cid and (obs_dir / cid / "cameras.json").is_file():
+            cid = _capture_id(cid) if isinstance(cid, str) and cid else None
+            if cid and (obs_dir / cid / "cameras.json").is_file():
                 return cid
         except Exception:
             pass
@@ -42,13 +45,6 @@ def _resolve_latest_capture_id(obs_dir: Path) -> str:
     if not candidates:
         raise FileNotFoundError(f"no saved captures with cameras.json found under {obs_dir}")
     return candidates[-1]
-
-
-def _load_rgb_array(path: Path) -> np.ndarray:
-    from PIL import Image
-
-    with Image.open(path) as img:
-        return np.asarray(img.convert("RGB"), dtype=np.uint8)
 
 
 class Region:
@@ -222,20 +218,11 @@ class Frame:
     ) -> Frame:
         """Load one camera frame from ``<obs_dir>/<capture_id>/`` (fails closed on missing convention when strict)."""
         root = Path(obs_dir)
-        cid = _resolve_latest_capture_id(root) if capture_id is None else str(capture_id)
-        if Path(cid).name != cid or Path(camera).name != camera:
-            raise ValueError(f"invalid capture_id={cid!r} or camera={camera!r}")
+        cid = _resolve_latest_capture_id(root) if capture_id is None else _capture_id(capture_id)
         cap_dir = root / cid
         manifest = json.loads((cap_dir / "cameras.json").read_text(encoding="utf-8"))
         parsed = parse_manifest_camera(manifest, camera, strict=strict_manifest)
-        rgb_path = cap_dir / f"{camera}_rgb.png"
-        if not rgb_path.is_file():
-            raise FileNotFoundError(f"missing RGB image {rgb_path}")
-        rgb = _load_rgb_array(rgb_path)
-        if rgb.shape[:2] != (parsed["height"], parsed["width"]):
-            raise ValueError(
-                f"RGB shape {rgb.shape[:2]} does not match manifest {(parsed['height'], parsed['width'])}"
-            )
+        rgb = _load_rgb_array(cap_dir / f"{camera}_rgb.png", (parsed["height"], parsed["width"]))
         depth_path = cap_dir / f"{camera}_depth.npy"
         depth: np.ndarray | None = None
         if depth_path.is_file():
@@ -383,13 +370,7 @@ class Frame:
             raise ValueError(f"camera {self.camera!r} has no depth array")
         step_i = max(1, int(step))
         x0, y0, x1, y1 = self._clamp_box(box) if box is not None else (0, 0, self.w, self.h)
-        vv, uu = np.meshgrid(
-            np.arange(y0, y1, step_i, dtype=np.int64),
-            np.arange(x0, x1, step_i, dtype=np.int64),
-            indexing="ij",
-        )
-        u_flat = uu.reshape(-1)
-        v_flat = vv.reshape(-1)
+        v_flat, u_flat = np.mgrid[y0:y1:step_i, x0:x1:step_i].reshape(2, -1)
         if mask is not None:
             m = np.asarray(mask, dtype=bool)
             if m.shape != (self.h, self.w):
@@ -401,14 +382,18 @@ class Frame:
         if self.far_m is not None:
             valid &= z <= self.far_m
         u_flat, v_flat, z = u_flat[valid], v_flat[valid], z[valid]
-        if u_flat.size == 0:
-            empty_pts = np.empty((0, 3), dtype=np.float64)
-            return (empty_pts, np.empty((0, 2), dtype=np.int64)) if return_uv else empty_pts
-        uv = np.stack([u_flat.astype(np.float64), v_flat.astype(np.float64)], axis=1)
+        uv = np.column_stack((u_flat, v_flat))
         pts = unproject_pixels(uv, z, self.K, self.T, pixel_offset=self.pixel_offset)
-        if return_uv:
-            return pts, np.stack([u_flat, v_flat], axis=1)
-        return pts
+        return (pts, uv) if return_uv else pts
+
+    def rgb_xyz(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Return native RGB, world XYZ (m) and valid grids indexed by [v, u]."""
+        points, uv = self.points(return_uv=True)
+        xyz = np.full((self.h, self.w, 3), np.nan)
+        valid = np.zeros((self.h, self.w), dtype=bool)
+        u, v = uv.T
+        xyz[v, u], valid[v, u] = points, True
+        return self.rgb, xyz, valid
 
     def ray(self, u: float, v: float) -> tuple[np.ndarray, np.ndarray]:
         """Return ``(origin_world_m, unit_dir_world)`` for native pixel ``(u, v)``."""
@@ -479,13 +464,28 @@ def load_all(
 ) -> dict[str, Frame]:
     """Load all calibrated cameras present in one capture (never mixing across captures)."""
     root = Path(obs_dir)
-    cid = _resolve_latest_capture_id(root) if capture_id is None else str(capture_id)
+    cid = _resolve_latest_capture_id(root) if capture_id is None else _capture_id(capture_id)
     manifest = json.loads((root / cid / "cameras.json").read_text(encoding="utf-8"))
     cameras = manifest.get("cameras") or {}
     return {
         cname: Frame.open(cid, cname, obs_dir=root, strict_manifest=strict_manifest)
         for cname in cameras
     }
+
+
+def fit_circle_2d(xy: Sequence[Sequence[float]]) -> tuple[np.ndarray, float, np.ndarray]:
+    """Fit one circle to planar points. Return center, radius and signed radial errors (distance minus radius)."""
+    points = np.asarray(xy, dtype=float)
+    if points.ndim != 2 or points.shape[1] != 2 or len(points) < 3 or not np.isfinite(points).all():
+        raise ValueError("expected at least three finite 2D points")
+    origin = points.mean(axis=0)
+    u = points - origin
+    design = np.column_stack((2 * u, np.ones(len(u))))
+    sol, _, rank, _ = np.linalg.lstsq(design, np.sum(u * u, axis=1), rcond=None)
+    if rank < 3:
+        raise ValueError("circle requires non-collinear points")
+    radius = math.sqrt(sol[2] + sol[:2] @ sol[:2])
+    return origin + sol[:2], radius, np.linalg.norm(u - sol[:2], axis=1) - radius
 
 
 def triangulate(
@@ -569,6 +569,7 @@ def project_check(
 __all__ = [
     "Frame",
     "Region",
+    "fit_circle_2d",
     "load_all",
     "load_capture",
     "project_check",

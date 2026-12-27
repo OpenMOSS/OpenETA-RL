@@ -13,7 +13,6 @@ from __future__ import annotations
 import copy
 import inspect
 import os
-import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -101,8 +100,8 @@ def _vlabench_worker_main() -> None:
 
             import VLABench  # type: ignore[import-untyped]
             import VLABench.envs as vla_envs  # type: ignore[import-untyped]
-            import VLABench.robots  # type: ignore[import-untyped]  # noqa: F401
-            import VLABench.tasks  # type: ignore[import-untyped]  # noqa: F401
+            import VLABench.robots  # type: ignore[import-untyped]
+            import VLABench.tasks  # type: ignore[import-untyped]
             from VLABench.envs import load_env  # type: ignore[import-untyped]
 
             if not _base_configs and hasattr(vla_envs, "TASK_CONFIG") and hasattr(vla_envs, "ROBOT_CONFIG"):
@@ -929,7 +928,7 @@ if __name__ == "__main__":
 # Parent control_v1 adapter (runs in parent ETA process)
 # ---------------------------------------------------------------------------
 
-from ._subprocess_env import (  # noqa: E402
+from ._subprocess_env import (
     DEFAULT_IMAGE_HEIGHT,
     DEFAULT_IMAGE_WIDTH,
     SubprocessMujocoControlEnv,
@@ -1080,13 +1079,13 @@ VLABENCH_TASK_CONTRACTS: dict[str, dict[str, Any]] = {
         "clauses": ["contain(target_container, target_toy)"],
     },
     "select_chemistry_tube": {
-        "clarification": "Remove the matching chemistry tube completely outside its original rack/container.",
+        "clarification": "The tube's body origin must be outside its original rack.",
         "clauses": ["not_contain(init_container, target_tube)"],
     },
     "add_condiment": {
         "clarification": (
-            "Hold the matching condiment bottle above the dish and tilted so its top sits below "
-            "its bottom (pouring pose) at submit — do not set it back down upright before submitting."
+            "At submit, the bottle's body origin must be above the target container, "
+            "with its top_site strictly below bottom_site."
         ),
         "clauses": [
             "pour(target_condiment, z_bottom - z_top > 0.0)",
@@ -1095,15 +1094,15 @@ VLABENCH_TASK_CONTRACTS: dict[str, dict[str, Any]] = {
         "tolerances": {"pour_z_bottom_minus_top_strict_gt_m": 0.0},
     },
     "select_book": {
-        "clarification": "Remove the matching book completely outside its original shelf/container.",
+        "clarification": "The book's body origin must be outside its original shelf.",
         "clauses": ["not_contain(init_container, target_book)"],
     },
     "select_drink": {
-        "clarification": "Remove the matching drink completely outside its original container.",
+        "clarification": "The drink's body origin must be outside its original container.",
         "clauses": ["not_contain(init_container, target_drink)"],
     },
     "insert_flower": {
-        "clarification": "Insert the matching flower stem inside the target vase (clear the vase rim before lowering).",
+        "clarification": "The matching flower's body origin must be inside the target vase.",
         "clauses": ["contain(target_vase, target_flower)"],
     },
     "select_billiards": {

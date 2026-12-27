@@ -437,7 +437,7 @@ def _sweep_uid_tmp_entries(
 
 
 def resolve_harness_bin(harness: str, explicit: str | None = None) -> str | None:
-    """Resolve CLI binary for ``harness`` via explicit path, env override, PATH, or staged cluster dirs."""
+    """Resolve CLI binary for ``harness`` via explicit path, env override, local bin directories, or PATH."""
     default_cmd = _HARNESS_BINARY_NAMES.get(harness, harness)
     if explicit and explicit != default_cmd:
         p = Path(explicit)
@@ -451,26 +451,11 @@ def resolve_harness_bin(harness: str, explicit: str | None = None) -> str | None
         env_val = os.environ.get(f"ETA_{default_cmd.upper()}_BIN", "").strip()
         if env_val:
             p = Path(env_val)
-            if (
-                harness == "kimi_code"
-                and p.name == default_cmd
-                and p.parent.name == "bin"
-                and p.parent.parent.name in ("open-harnesses", "open-harnesses-v2", "open-harnesses-v3")
-            ):
-                staged_v4 = p.parent.parent.parent / "open-harnesses-v4" / "bin" / default_cmd
-                if _safe_is_file(staged_v4) and os.access(staged_v4, os.X_OK):
-                    return str(staged_v4)
             if _safe_is_file(p) and os.access(p, os.X_OK):
                 return str(p)
             found = shutil.which(env_val)
             if found:
                 return found
-        if harness == "kimi_code":
-            shared_root = os.environ.get("ETA_SHARED_ROOT", "").strip()
-            if shared_root:
-                staged_v4 = Path(shared_root) / "open-harnesses-v4" / "bin" / default_cmd
-                if _safe_is_file(staged_v4) and os.access(staged_v4, os.X_OK):
-                    return str(staged_v4)
 
     search_path = os.pathsep.join(
         [str(d) for d in _EXTRA_BIN_SEARCH_DIRS if _safe_is_dir(d)]

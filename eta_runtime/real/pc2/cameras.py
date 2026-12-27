@@ -1,4 +1,4 @@
-"""Calibrated 3-camera ZED RGB-D provider for PC2 real-robot runtime.
+"""Calibrated 3-camera ZED RGB-D provider for PC2 Real-Robot Control.
 
 Loads per-camera extrinsics from a DROID-format ``calibration_info.json``,
 computes live wrist ``camera_to_world`` transforms from ``NucControlClient`` EEF
@@ -25,7 +25,7 @@ from scipy.spatial.transform import Rotation
 from eta_runtime.control_v1.control_math import pose_to_matrix
 
 DEFAULT_PC2_CONFIG = Path(os.environ.get("ETA_PC2_CONFIG", "configs/pc2.json"))
-LOCK_PATH = os.environ.get("ETA_CAMERA_LOCK_PATH", "/tmp/eta-real-cameras.lock")
+LOCK_PATH = os.environ.get("ETA_CAMERA_LOCK_PATH", "/tmp/eta-real-v1-cameras.lock")
 
 
 def _pose6_to_matrix(pose6: Sequence[float]) -> np.ndarray:
@@ -126,11 +126,7 @@ class LabZedCameraProvider:
 
         self._opened = True
         if self._record_video_dir is not None:
-            try:
-                self._start_recorder()
-            except Exception:
-                self.close()
-                raise
+            self._start_recorder()
 
     def _start_recorder(self) -> None:
         """Start optional background 3-camera MP4 recorder."""
@@ -199,42 +195,30 @@ class LabZedCameraProvider:
                 raise ValueError(f"Unknown camera {c!r}; available={sorted(self._cameras)}")
 
         with self._lock:
+            st_before = self._state_fn()
             grabbed: dict[str, tuple[np.ndarray, np.ndarray, int]] = {}
-            wrist_st_before: dict[str, Any] | None = None
-            wrist_st_after: dict[str, Any] | None = None
             for name in names:
-                if name == "wrist":
-                    wrist_st_before = self._state_fn()
-                    grabbed[name] = self._grab_one(name)
-                    wrist_st_after = self._state_fn()
-                else:
-                    grabbed[name] = self._grab_one(name)
+                grabbed[name] = self._grab_one(name)
+            st_after = self._state_fn()
 
-        T_base_eef: np.ndarray | None = None
-        wrist_shift_m = 0.0
-        if wrist_st_after is not None and wrist_st_before is not None:
-            p_ee = np.asarray(wrist_st_after["ee_pos_m"], dtype=np.float64)
-            q_ee = np.asarray(wrist_st_after["ee_quat_wxyz"], dtype=np.float64)
-            T_base_eef = pose_to_matrix(p_ee, q_ee)
-            p_before = np.asarray(wrist_st_before["ee_pos_m"], dtype=np.float64)
-            wrist_shift_m = float(np.linalg.norm(p_ee - p_before))
+        p_ee = np.asarray(st_after["ee_pos_m"], dtype=np.float64)
+        q_ee = np.asarray(st_after["ee_quat_wxyz"], dtype=np.float64)
+        T_base_eef = pose_to_matrix(p_ee, q_ee)
+        p_before = np.asarray(st_before["ee_pos_m"], dtype=np.float64)
+        ee_shift_m = float(np.linalg.norm(p_ee - p_before))
 
         out: dict[str, dict[str, Any]] = {}
         for name in names:
             rgb, depth, ts_ns = grabbed[name]
             if name == "wrist":
-                assert self._wrist_t_eef_cam is not None and T_base_eef is not None
+                assert self._wrist_t_eef_cam is not None
                 T_c2w = T_base_eef @ self._wrist_t_eef_cam
                 mounted_on = "fr3_hand_tcp"
                 near_m, far_m = 0.20, 2.0
-                shift_m = round(wrist_shift_m, 5)
-                pose_stale = wrist_shift_m > 0.005
             else:
                 T_c2w = self._static_t_base_cam[name]
                 mounted_on = "world"
                 near_m, far_m = 0.30, 3.0
-                shift_m = 0.0
-                pose_stale = False
             out[name] = {
                 "rgb": rgb,
                 "depth": depth,
@@ -246,7 +230,6 @@ class LabZedCameraProvider:
                 "pixel_origin": "center",
                 "camera_frame_target": "base",
                 "t_capture_ns": ts_ns,
-                "ee_shift_during_capture_m": shift_m,
-                "wrist_pose_stale": pose_stale,
+                "ee_shift_during_capture_m": round(ee_shift_m, 5),
             }
         return out

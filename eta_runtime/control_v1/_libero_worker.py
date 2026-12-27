@@ -29,10 +29,10 @@ if __name__ == "__main__":
 
     install_owner_pid_watchdog()
 
-# Reserve real binary stdout before any third-party imports print warnings.
-_PROTO_OUT = os.fdopen(os.dup(1), "wb", buffering=0)
-os.dup2(2, 1)
-sys.stdout = sys.stderr
+    # Reserve binary stdout for the worker protocol before importing dependencies.
+    _PROTO_OUT = os.fdopen(os.dup(1), "wb", buffering=0)
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
 
 if __package__:
     from .control_math import MUJOCO_CONTROL_SUBSTEPS, MUJOCO_FT_EMA_ALPHA
@@ -210,10 +210,13 @@ def _collision_points_world(
     return verts, z_min, z_max, c_mid, p_foot
 
 
+_LoadedContact = tuple[int, np.ndarray, np.ndarray, float, float]
+
+
 def _loaded_contacts(
     model: mujoco.MjModel, data: mujoco.MjData, a_gids: set[int]
-) -> list[tuple[int, np.ndarray, np.ndarray, float]]:
-    out: list[tuple[int, np.ndarray, np.ndarray, float]] = []
+) -> list[_LoadedContact]:
+    out: list[_LoadedContact] = []
     w = np.zeros(6, dtype=np.float64)
     for ci in range(int(data.ncon)):
         c = data.contact[ci]
@@ -227,13 +230,19 @@ def _loaded_contacts(
             continue
         other = g2 if in1 else g1
         # MuJoCo contact frame[:3] points from geom1 -> geom2; orient normal from support -> A.
-        n_to_a = np.asarray(c.frame[:3], dtype=np.float64) * (-1.0 if in1 else 1.0)
-        out.append((other, np.asarray(c.pos, dtype=np.float64).copy(), n_to_a, fn))
+        sign = -1.0 if in1 else 1.0
+        n_to_a = c.frame[:3] * sign
+        # Include friction: an upward normal can still produce a downward force.
+        fz = sign * float(w[:3] @ c.frame[2::3])
+        out.append((other, c.pos.copy(), n_to_a, fn, fz))
     return out
 
 
-def _has_robot_support(contacts: list[tuple[int, np.ndarray, np.ndarray, float]], robot_gids: set[int]) -> bool:
-    return any(other in robot_gids and (float(n_to_a[2]) > 0.1 or fn > 0.5) for other, _, n_to_a, fn in contacts)
+def _has_robot_support(contacts: list[_LoadedContact], robot_gids: set[int]) -> bool:
+    return any(
+        other in robot_gids and (fn > 0.5 or (n_to_a[2] > 0.1 and fz > 0.01))
+        for other, _, n_to_a, fn, fz in contacts
+    )
 
 
 def _site_parent_gids(model: mujoco.MjModel, env: Any, site_obj: Any, region_name: str) -> tuple[str | None, set[int]]:
@@ -293,7 +302,7 @@ def _geom_in_site(
     parent_name, parent_gids = _site_parent_gids(model, env, site_obj, region_name)
     upward = [
         (other, cpos, fn)
-        for other, cpos, n_to_a, fn in contacts
+        for other, cpos, n_to_a, fn, _ in contacts
         if float(n_to_a[2]) >= 0.7 and float(cpos[2]) <= z_min + 0.020
     ]
     parent_up = [(other, cpos, fn) for other, cpos, fn in upward if other in parent_gids]
@@ -384,7 +393,7 @@ def _geom_on_site(
     parent_name, parent_gids = _site_parent_gids(model, env, site_obj, region_name)
     is_table_site = (parent_name is None) or ("table" in str(parent_name).lower())
     if is_table_site:
-        if not any(other in table_gids and float(n_to_a[2]) >= 0.7 for other, _, n_to_a, _ in contacts):
+        if not any(other in table_gids and float(n_to_a[2]) >= 0.7 for other, _, n_to_a, _, _ in contacts):
             return False
         return (
             abs(float(u_mid[0])) <= float(s_size[0])
@@ -392,15 +401,14 @@ def _geom_on_site(
             and float(s_size[2]) - 0.015 <= u_min_z <= float(s_size[2]) + 0.025
         )
 
-    # Elevated parented fixture site (wine_rack, flat_stove, *_top_side): zero table support allowed.
-    if any(other in table_gids for other, _, _, _ in contacts):
+    # Elevated parented fixture site: zero table support allowed.
+    if any(other in table_gids for other, *_ in contacts):
         return False
-    sup_pts = [cpos for other, cpos, n_to_a, _ in contacts if other in parent_gids and float(n_to_a[2]) >= 0.35]
+    sup_pts = [cpos for other, cpos, n_to_a, _, _ in contacts if other in parent_gids and float(n_to_a[2]) >= 0.35]
     if not sup_pts:
         return False
     u_sup = s_mat.T @ (np.mean(sup_pts, axis=0) - s_pos)
-    # Sloped shelf sites (e.g. wine_rack_1_top_region, quat=[0.855, -0.519, 0, 0]): local +Z points
-    # up-slope along the ~16 cm ramp from the stopper lip while -local Y is the upward surface normal.
+    # Sloped shelf sites: local +Z points up-slope while -local Y is the upward surface normal.
     if 0.1 < float(s_mat[2, 2]) < 0.85 and float(s_mat[2, 1]) < -0.5:
         ramp_max_z = max(float(s_size[2]) + 0.045, 0.175)
         span_x = float(s_size[0])
@@ -454,9 +462,9 @@ def _geom_on_object(
         table_gids = t_auto if table_gids is None else table_gids
         robot_gids = r_auto if robot_gids is None else robot_gids
     contacts = _loaded_contacts(model, data, a_gids)
-    if _has_robot_support(contacts, robot_gids) or any(other in table_gids for other, _, _, _ in contacts):
+    if _has_robot_support(contacts, robot_gids) or any(other in table_gids for other, *_ in contacts):
         return False
-    if not any(other in b_gids and float(n_to_a[2]) >= 0.5 for other, _, n_to_a, _ in contacts):
+    if not any(other in b_gids and float(n_to_a[2]) >= 0.5 for other, _, n_to_a, _, _ in contacts):
         return False
     if z_min_a < z_min_b + 0.001 or float(c_a[2]) <= float(c_b[2]):
         return False
@@ -482,8 +490,8 @@ def _build_libero_task_checker_source(env: Any) -> str:
         "",
         f"GOAL_ATOMS = {atoms!r}",
         "",
-        "# Evaluation: upstream check_success() fast-path OR per-atom (upstream OR unified collision-geometry fallback)",
-        "# certifying each spatial atom (in/on) with loaded upward support and zero robot/non-target-table support.",
+        "# Reject robot-supported in/on placements before upstream check_success() or per-atom evaluation.",
+        "# Each atom must pass upstream or via the collision-geometry fallback.",
         "# Articulation reductions: open/turnon use any(joint); close/turnoff use all(joint).",
         "",
     ]
@@ -919,23 +927,32 @@ class _LiberoSimSession:
         return _arm_table_contacts(self.model, self.data, self._upper_arm_geom_ids, self._table_geom_ids)
 
     def _check_task_success(self) -> bool:
-        if bool(self._wrapper.check_success()):
-            return True
         parsed = getattr(self._env, "parsed_problem", None)
         goal_state = parsed.get("goal_state") if isinstance(parsed, dict) else None
-        if not goal_state or not hasattr(self._env, "_eval_predicate"):
+        placements = [
+            atom for atom in goal_state or ()
+            if isinstance(atom, (list, tuple)) and len(atom) == 3 and str(atom[0]).lower() in ("in", "on")
+        ]
+        if not placements:
+            return bool(self._wrapper.check_success())
+        t_auto, robot_gids = _collect_role_gids(self.model)
+        for _, obj, target in placements:
+            if not all(isinstance(name, str) and name for name in (obj, target)):
+                continue
+            gids = _body_subtree_gids(self.model, self._env, obj)
+            if gids and _has_robot_support(_loaded_contacts(self.model, self.data, gids), robot_gids):
+                return False
+        if bool(self._wrapper.check_success()):
+            return True
+        if not hasattr(self._env, "_eval_predicate"):
             return False
         table_gids_raw = getattr(self, "_table_geom_ids", None)
-        t_auto, robot_gids = _collect_role_gids(self.model)
         table_gids = set(table_gids_raw) if table_gids_raw is not None else t_auto
         sites = getattr(self._env, "object_sites_dict", None) or {}
-        saw_spatial = False
         for atom in goal_state:
             if not isinstance(atom, (list, tuple)) or not atom:
                 return False
             pred = str(atom[0]).lower()
-            if pred in ("in", "on") and len(atom) == 3:
-                saw_spatial = True
             if bool(self._env._eval_predicate(atom)):
                 continue
             if pred not in ("in", "on") or len(atom) != 3:
@@ -947,7 +964,7 @@ class _LiberoSimSession:
                 table_gids=table_gids, robot_gids=robot_gids,
             ):
                 return False
-        return saw_spatial
+        return True
 
     def dynamics_snapshot(self) -> dict[str, Any]:
         ee_pos, ee_R, ee_quat = self.ee_pose()

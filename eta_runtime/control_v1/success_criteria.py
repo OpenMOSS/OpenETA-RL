@@ -21,7 +21,7 @@ from .verifier import (
     SUCCESS_COVERAGE_THRESHOLD,
     force_veto_thresholds,
 )
-from .wipe_env import WIPE_MARKER_RULE
+from .wipe_env import WIPE_MARKER_RULE, WIPE_OBSTACLE_RULE
 
 SUCCESS_CRITERIA_SCHEMA = "eta.success_criteria.v1"
 
@@ -356,6 +356,7 @@ def build_success_criteria(
         )
 
     if is_wipe:
+        safety_vetoes["collision_note"] = WIPE_OBSTACLE_RULE
         eval_timing = "cumulative_trace_at_submit"
         timing_note = "Markers accumulate across the episode trace; final verdict is sealed at submit (or timeout)."
     elif is_robotwin_latched or is_vlabench_latched:
@@ -423,9 +424,9 @@ def build_success_criteria(
             }
             if any(p in preds for p in ("in", "on")):
                 pred_spec["eta_override"] = (
-                    "_libero_worker certifies spatial in/on goals via loaded upward collision-geometry support "
-                    "(exact rotated site frame R_s.T, zero robot/non-target-table support) when upstream raw "
-                    "body-origin checks false-negative."
+                    "All in/on goals require zero robot support, even when upstream checks pass. "
+                    "If body-origin checks fail, the collision-geometry fallback requires loaded upward "
+                    "support in the exact rotated site frame R_s.T and zero non-target-table support."
                 )
             criteria["exact_criteria_available"] = True
             criteria["task_predicate"] = pred_spec

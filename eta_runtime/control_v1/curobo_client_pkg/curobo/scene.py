@@ -70,6 +70,9 @@ class Sphere(Obstacle):
     position: list[float] | None = None
 
     def __post_init__(self):
+        if (self.position is None and self.pose is not None
+                and not isinstance(self.pose, Pose) and _array(self.pose).size == 3):
+            self.position = self.pose
         if self.position is not None:
             pos = _coerce_real_floats(self.position, 3, "Sphere position")
             self.pose = [*pos, 1.0, 0.0, 0.0, 0.0]

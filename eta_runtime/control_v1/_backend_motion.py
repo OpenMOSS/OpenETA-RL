@@ -427,7 +427,7 @@ def _load_waypoints(
     relative = Path(path)
     if relative.suffix not in (".json", ".npy", ".npz"):
         raise ValueError("q_waypoints_path must be a workspace-relative .npz, .npy, or .json file")
-    limit = _NPZ_MAX_BYTES if relative.suffix == ".npz" else 131072
+    limit = 131072 if relative.suffix == ".json" else _NPZ_MAX_BYTES
     try:
         data = _read_workspace_file(root, relative, limit)
     except (OSError, ValueError) as exc:
@@ -439,7 +439,7 @@ def _load_waypoints(
             shape = array.shape
         elif relative.suffix == ".npy":
             array = _load_bounded_npy_bytes(
-                data, max_bytes=131072, check_shape=lambda s: _check_waypoint_shape(s, max_rows=max_rows),
+                data, max_bytes=limit, check_shape=lambda s: _check_waypoint_shape(s, max_rows=MAX_TICK_TRAJ_ROWS),
             )
             shape = array.shape
         else:
@@ -1295,12 +1295,14 @@ class _BackendMotion:
                         f"q_waypoints[{idx}] length {len(wp)} does not match robot arm DoF ({self._arm_dof}){hint}"
                     )
 
-        if req.stop_conditions is not None and not self._has_ft_sensor:
-            if req.stop_conditions.max_force_n is not None or req.stop_conditions.min_force_n is not None:
-                raise ValueError(
-                    "stop_conditions.max_force_n / min_force_n is not supported because this environment "
-                    "has no live F/T sensor (has_ft_sensor=False)"
-                )
+        stops = req.stop_conditions
+        if stops is not None and not self._supports_force_stops and (
+            stops.max_force_n is not None or stops.min_force_n is not None
+        ):
+            raise ValueError(
+                "stop_conditions.max_force_n / min_force_n is not supported because this environment "
+                "has no live F/T sensor (has_ft_sensor=False) or calibrated contact force"
+            )
 
         if not self._supports_direct_torque:
             if (req.q_target is not None or req.q_waypoints is not None) and not self._supports_joint_targets():
@@ -1917,6 +1919,16 @@ class _BackendMotion:
                         cur_R = quat_wxyz_to_rot(np.asarray(cur_quat))
                     goal = {**goal, f"{side}_quat_wxyz": list(cur_quat)}
                     target["R"] = np.array(cur_R, copy=True)
+            has_motion_target = bool(
+                req.ee_poses or req.q_target or req.q_waypoints or req.q_waypoints_path or seg_dual_targets
+            )
+            if req.custom_goal and stop_cond and not has_motion_target:
+                if stop_cond.pos_tol_m is not None and goal.get("pos") is not None:
+                    tgt_pos = np.asarray(goal["pos"], dtype=np.float64).reshape(3)
+                if stop_cond.ori_tol_rad is not None and goal.get("quat_wxyz") is not None:
+                    tgt_R = quat_wxyz_to_rot(goal["quat_wxyz"])
+                if stop_cond.q_tol_rad is not None and goal.get("q_target") is not None:
+                    last_q_target = np.asarray(goal["q_target"], dtype=np.float64).reshape(self._arm_dof)
             last_target_pos = tgt_pos
             last_target_R = tgt_R
             pos_tol = stop_cond.pos_tol_m if stop_cond is not None and tgt_pos is not None else None
@@ -1930,9 +1942,6 @@ class _BackendMotion:
                 for target in (seg_dual_targets or {}).values()
             )
             has_target_tolerance = has_pose_tol or q_tol is not None or has_dual_tol
-            has_motion_target = bool(
-                req.ee_poses or req.q_target or req.q_waypoints or req.q_waypoints_path or seg_dual_targets
-            )
             seg_checked_dims: list[str] = []
             last_tolerance_checked = seg_checked_dims if has_motion_target else None
             target_reached = False
@@ -2563,6 +2572,7 @@ class _BackendMotion:
                     pose_ramp_complete = (not cartesian_ramps or frac >= 1.0) and (
                         not is_cartesian_tick or not tick_has_variation or local_step >= min_q_tol_step
                     )
+                    pose_ok = not has_pose_tol
                     if has_pose_tol and pose_ramp_complete and opening_complete:
                         if query_ee_arm is not None:
                             ee_meas, R_now, _ = self.env.ee_pose(query_ee_arm)
@@ -2576,7 +2586,8 @@ class _BackendMotion:
                         last_tolerance_checked = seg_checked_dims
                         pos_ok = pos_tol is None or float(np.linalg.norm(tgt_pos - ee_meas)) <= pos_tol
                         ori_ok = ori_tol is None or float(np.linalg.norm(orientation_error_world(R_now, tgt_R))) <= ori_tol
-                        if pos_ok and ori_ok:
+                        pose_ok = pos_ok and ori_ok
+                        if pose_ok and q_tol is None:
                             target_reached = True
                             break
                     if local_step >= min_q_tol_step and opening_complete:
@@ -2585,7 +2596,7 @@ class _BackendMotion:
                                 seg_checked_dims.append("q_tol_rad")
                             last_tolerance_checked = seg_checked_dims
                             q_err = float(np.linalg.norm(last_q_target - rec["q"]))
-                            if q_err <= q_tol:
+                            if q_err <= q_tol and pose_ok:
                                 target_reached = True
                                 break
                         if has_dual_tol and pose_ramp_complete:
@@ -2664,13 +2675,14 @@ class _BackendMotion:
         ee_res_vec = None
         ee_res_norm = None
         ee_ori_res = None
-        if last_target_pos is not None:
+        if last_target_pos is not None or last_target_R is not None:
             ee_now, R_now, _ = (
                 self.env.ee_pose(query_ee_arm) if query_ee_arm is not None else self.env.ee_pose()
             )
-            diff = last_target_pos - ee_now
-            ee_res_vec = np.round(diff, 5).tolist()
-            ee_res_norm = round(float(np.linalg.norm(diff)), 5)
+            if last_target_pos is not None:
+                diff = last_target_pos - ee_now
+                ee_res_vec = np.round(diff, 5).tolist()
+                ee_res_norm = round(float(np.linalg.norm(diff)), 5)
             if last_target_R is not None:
                 ee_ori_res = round(
                     float(np.linalg.norm(orientation_error_world(R_now, last_target_R))), 5

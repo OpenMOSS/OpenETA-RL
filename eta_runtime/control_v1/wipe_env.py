@@ -8,7 +8,6 @@ parent RL / MCP runtime free of ``mujoco``, ``robosuite``, ``libOSMesa``, and ``
 
 from __future__ import annotations
 
-import json
 import os
 import sys
 from dataclasses import asdict, dataclass
@@ -21,6 +20,7 @@ from ._subprocess_env import DEFAULT_RPC_TIMEOUT_S
 from ._subprocess_env import SubprocessMujocoControlEnv
 
 VARIANTS = ("clear", "case_a", "case_b", "case_c")
+WIPE_OBSTACLE_RULE = "Obstacle collisions count only for penetration >0.5 mm. Shallower contact can still exert force."
 WIPE_MARKER_RULE = (
     "Wipe at least 16 of 18 markers to pass. "
     "A marker must be within 45 mm of `grip_site` in world XY, with `grip_site` within 35 mm of the table surface in world Z."

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import queue
 import socket
 import ssl
@@ -26,14 +25,11 @@ class NucControlClient:
         *,
         connect_timeout_s: float = 5.0,
         ssl_context: ssl.SSLContext | None = None,
-        auth_token: str | None = None,
     ) -> None:
         self._host = host
         self._port = int(port)
         self._connect_timeout_s = float(connect_timeout_s)
         self._ssl_context = ssl_context
-        tok = auth_token if auth_token is not None else os.environ.get("ETA_NUC_TOKEN")
-        self._auth_token = (tok or "").strip() or None
 
         self._sock: socket.socket | None = None
         self._send_lock = threading.Lock()
@@ -118,7 +114,9 @@ class NucControlClient:
                     elif evt == "result":
                         seg = int(msg.get("segment", body.get("segment", 0)))
                         with self._state_lock:
-                            rq = self._segment_results.setdefault(seg, queue.Queue(maxsize=4))
+                            rq = self._segment_results.get(seg)
+                        if rq is None:
+                            continue
                         try:
                             rq.put_nowait(body)
                         except queue.Full:
@@ -130,12 +128,12 @@ class NucControlClient:
         with self._send_lock:
             self._seq += 1
             seq = self._seq
-            rq: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=1)
-            with self._state_lock:
-                self._pending_replies[seq] = rq
             frame = encode_message(
                 make_request(op=op, session=self._session, seq=seq, segment=segment, body=body)
             )
+            rq: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=1)
+            with self._state_lock:
+                self._pending_replies[seq] = rq
             try:
                 self._sock.sendall(frame)
             except OSError as exc:
@@ -154,8 +152,7 @@ class NucControlClient:
         return dict(rep.get("body") or {})
 
     def get_capabilities(self) -> dict[str, Any]:
-        body = {"auth_token": self._auth_token} if self._auth_token is not None else None
-        return self._rpc("get_capabilities", body=body)
+        return self._rpc("get_capabilities")
 
     def state(self) -> dict[str, Any]:
         st = self._rpc("state")
@@ -169,7 +166,11 @@ class NucControlClient:
     def start(self, segment: int, body: dict[str, Any]) -> dict[str, Any]:
         with self._state_lock:
             self._segment_results.setdefault(int(segment), queue.Queue(maxsize=4))
-        return self._rpc("start", segment=segment, body=body)
+        try:
+            return self._rpc("start", segment=segment, body=body)
+        except Exception:
+            self.retire_segment(segment)
+            raise
 
     def renew(self, segment: int, *, sample_id: int | None = None) -> dict[str, Any]:
         return self._rpc("renew", segment=segment, body={"sample_id": sample_id} if sample_id is not None else {})
@@ -194,14 +195,19 @@ class NucControlClient:
 
     def pop_segment_result(self, segment: int, *, timeout_s: float = 0.05) -> dict[str, Any] | None:
         with self._state_lock:
-            rq = self._segment_results.setdefault(int(segment), queue.Queue(maxsize=4))
+            rq = self._segment_results.get(int(segment))
+        if rq is None:
+            return None
         try:
             res = rq.get(timeout=timeout_s)
         except queue.Empty:
             return None
+        self.retire_segment(segment)
+        return res
+
+    def retire_segment(self, segment: int) -> None:
         with self._state_lock:
             self._segment_results.pop(int(segment), None)
-        return res
 
 
 __all__ = ["NucClientError", "NucControlClient"]

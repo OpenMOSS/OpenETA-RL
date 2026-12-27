@@ -1,4 +1,4 @@
-"""Capability-driven real-robot contracts (robot_spec.json, Clean MCP schemas, pi prompt).
+"""Capability-driven Real-Robot Control contracts (robot_spec.json, clean MCP schemas, pi prompt).
 
 Single Source of Truth: every limit, mode, gripper model, force-sensor flag, and
 camera convention is derived directly from NUC ``get_capabilities()`` + live camera
@@ -11,6 +11,13 @@ from __future__ import annotations
 import copy
 from collections.abc import Sequence
 from typing import Any
+
+from ..wire import MAX_LINE_BYTES
+
+
+def joint_waypoint_limit(arm_dof: int) -> int:
+    # Budget 24 bytes per binary64 value plus a comma, two row wrappers and 4 KiB for other fields.
+    return min(256, (MAX_LINE_BYTES - 4096) // (25 * arm_dof + 4))
 
 
 def build_real_robot_spec(
@@ -69,6 +76,11 @@ def build_real_robot_spec(
             "has_ft_sensor": bool(caps.get("has_ft_sensor", False)),
             "primary_source": caps.get("force_source") if caps.get("has_ft_sensor") else None,
             "sign_convention": caps.get("force_sign_convention") if caps.get("has_ft_sensor") else None,
+            "command_sign_convention": (
+                "robot_on_env_in_world (opposite of measured wrench_world_n_nm; push down -> force_axis='-z' / wrench_ff[2] < 0)"
+                if caps.get("has_ft_sensor")
+                else None
+            ),
         },
         "rotation_conventions": {
             "mcp_and_sdk": "quat_wxyz (unit [w, x, y, z])",
@@ -129,7 +141,7 @@ def build_real_robot_system_prompt(
             f"Use `{python_bin}` for local computation ({pkg_str}); write scratch files under `./` or `$TMPDIR`, not `/tmp`. "
             f"Episode wall-clock budget is {timeout_s:g} s.\n"
             'Native visual inspection: `pi`\'s `read(path="*.png")` views any saved PNG directly as a full-resolution image attachment '
-            '(e.g. `f.crop_region(box, zoom=3).overlay_grid(step=20).save("work/zoom.png")` or `sdk.project_check(..., save_path="work/check.png")`, then `read`).'
+            '(e.g. `f.crop_region(box, zoom=3).overlay_grid(step=20).save("work/zoom.png")` or `sdk.project_check({"p": xyz}, save_path="work/check.png")`, then `read`).'
         ),
         (
             f"Cameras: {cam_str}. All MCP poses and unprojected `world_pos_m` use `{world_frame}` (metres, radians, unit `quat_wxyz`; `null` means no valid reading). "
@@ -153,7 +165,7 @@ def build_real_robot_system_prompt(
                     + "plus `active_controller`); `sdk.read_segment(i)` loads immutable 1-indexed `traces/trace_NNNN.npz`.\n"
                 )
             )
-            + "- `f = sdk.load_capture(camera)` / `sdk.load_all()` loads calibrated `Frame` (`f.at(u, v)` foreground-protected axial-Z unprojection, `f.points(box, mask)`, `f.ray(u, v)`, `f.intersect_plane(u, v, plane)` for horizontal or tilted planes, `f.project(xyz)`, `f.crop_region(box, zoom)`, `f.overlay_grid(step)`), plus `sdk.triangulate(...)`, `sdk.project_check(...)`, `sdk.unproject_capture(...)`"
+            + "- `f = sdk.load_capture(camera)` / `sdk.load_all()` loads calibrated `Frame` (`f.at(u, v)` foreground-protected axial-Z unprojection, `f.points(box, mask)`, `f.ray(u, v)`, `f.intersect_plane(u, v, plane)` for horizontal or tilted planes, `f.project(xyz)`, `f.crop_region(box, zoom)`, `f.overlay_grid(step)`), plus `sdk.triangulate(...)`, `sdk.unproject_capture(...)`"
             + (f", {g_bounds_call}" if has_gripper else "")
             + ".\n- SE(3), quaternion (`wxyz` <-> `xyzw` <-> `rpy`), and control/IK primitives live in `robot_sdk.control_math`."
         ),
@@ -167,9 +179,18 @@ def build_real_robot_system_prompt(
     )
     if modes:
         mode_str = ", ".join(f"`{m}`" for m in modes)
+        extras: list[str] = []
+        if rc.get("supports_anisotropic_6d_gains"):
+            extras.append("anisotropic 6D stiffness/damping")
+        if rc.get("supports_local_frame_compliance"):
+            extras.append("local tool-frame compliance")
+        if rc.get("supports_wrench_feedforward"):
+            extras.append("feedforward wrench (robot-on-env in world frame)")
+        if "custom" in modes:
+            extras.append("closed-loop `custom` `compute_action(obs, goal)` policies")
         exec_desc += (
             f" Opt-in `set_controller` configures persistent {mode_str}"
-            + (" (including anisotropic 6D stiffness/damping, local tool-frame compliance, feedforward wrench, and closed-loop `custom` `compute_action(obs, goal)` policies)" if "custom" in modes else "")
+            + (f" (including {', '.join(extras)})" if extras else "")
             + "."
         )
     if has_curobo:
@@ -179,12 +200,12 @@ def build_real_robot_system_prompt(
     return "\n\n".join(lines)
 
 
-def build_real_tool_schemas(
+def build_real_v3_tool_schemas(
     capabilities: dict[str, Any],
     *,
     has_curobo: bool = False,
 ) -> dict[str, dict[str, Any]]:
-    """Build compact (<7.5K total) capability-driven Clean MCP JSON schemas for real hardware."""
+    """Build compact (<7.5K total) capability-driven ``clean`` JSON schemas for real hardware."""
     dual_arm = bool(capabilities.get("dual_arm", False))
     arm_dof = int(capabilities.get("arm_dof", 7))
     modes = list(capabilities.get("modes", ("joint_traj",)))
@@ -231,6 +252,13 @@ def build_real_tool_schemas(
     set_ctrl_props: dict[str, Any] = {
         "mode": {"type": "string", "enum": modes},
     }
+    if "joint_traj" in modes:
+        jt_rdf = (limits.get("joint_traj") or {}).get("relative_dynamics_factor") or [0.05, 1.0]
+        set_ctrl_props["relative_dynamics_factor"] = {
+            "type": "number",
+            "minimum": float(jt_rdf[0]),
+            "maximum": float(jt_rdf[1]),
+        }
     if any(m in modes for m in ("osc", "cartesian_impedance", "hybrid_force")):
         set_ctrl_props["kp_pos"] = vec3
         set_ctrl_props["kp_ori"] = vec3
@@ -238,31 +266,65 @@ def build_real_tool_schemas(
         if capabilities.get("supports_local_frame_compliance"):
             set_ctrl_props["use_local_frame"] = {"type": "boolean"}
         if capabilities.get("supports_wrench_feedforward"):
-            set_ctrl_props["wrench_ff"] = vec6
+            set_ctrl_props["wrench_ff"] = {**vec6, "description": "Robot-on-env world wrench [Fx,Fy,Fz,Mx,My,Mz] (opposite of measured wrench_world_n_nm)."}
+    if any(m in modes for m in ("osc", "cartesian_impedance", "hybrid_force", "ik_pd")):
         set_ctrl_props["q_null"] = vec_dof
         set_ctrl_props["k_null"] = {"type": "number", "minimum": 0.0}
     if any(m in modes for m in ("joint_pd", "ik_pd")):
         set_ctrl_props["kp_joint"] = vec_dof
         set_ctrl_props["kd_joint"] = vec_dof
-    if "joint_pd" in modes:
+    if "joint_pd" in modes and capabilities.get("supports_anisotropic_6d_gains"):
         set_ctrl_props["cartesian_stiffness"] = vec6
         set_ctrl_props["cartesian_damping"] = vec6
     if "hybrid_force" in modes and has_ft:
+        hf_lim = (limits.get("hybrid_force") or {}).get("force_target_n") or {}
+        hf_min = float(hf_lim.get("min", 0.0))
+        hf_max = float(hf_lim.get("max", hard_force_n))
         set_ctrl_props["force_axis"] = {
             "anyOf": [
                 {"type": "string", "enum": ["+x", "-x", "+y", "-y", "+z", "-z"]},
                 vec3,
-            ]
+            ],
+            "description": "Robot-on-env push direction in world frame (e.g. '-z' pushes down).",
         }
-        set_ctrl_props["force_target_n"] = {"type": "number", "minimum": 0.5, "maximum": hard_force_n}
-        set_ctrl_props["admittance_damping_ns_m"] = {"type": "number", "minimum": 20.0}
+        set_ctrl_props["force_target_n"] = {"type": "number", "minimum": hf_min, "maximum": hf_max}
+        set_ctrl_props["admittance_damping_ns_m"] = {"type": "number", "minimum": 5.0}
         set_ctrl_props["admittance_stiffness_n_m"] = {"type": "number", "minimum": 0.0}
     if "custom" in modes:
         if custom_inner:
             set_ctrl_props["inner_mode"] = {"type": "string", "enum": custom_inner}
         set_ctrl_props["rate_hz"] = {"type": "number", "minimum": 5.0, "maximum": 100.0}
-        set_ctrl_props["code"] = {"type": "string", "maxLength": 32768}
-        set_ctrl_props["code_path"] = {"type": "string", "maxLength": 256}
+        if dual_arm:
+            if capabilities.get("supports_dual_arm_pose_targets"):
+                joint_modes = "/".join(m for m in custom_inner if m in ("joint_pd", "ik_pd"))
+                _ret_hint = (f"q_left/q_right ({joint_modes}) or " if joint_modes else "") + "left_pos/left_quat_wxyz/right_pos/right_quat_wxyz"
+            else:
+                _ret_hint = "q_left/q_right (optional gains={kp_joint,kd_joint}, gripper_left/gripper_right)"
+        else:
+            parts: list[str] = []
+            if any(m in custom_inner for m in ("cartesian_impedance", "osc", "hybrid_force")):
+                c_opt = "gains={kp_pos,kp_ori,damping}"
+                if capabilities.get("supports_wrench_feedforward"):
+                    c_opt += ", wrench_ff"
+                if "hybrid_force" in custom_inner:
+                    c_opt += ", force_target_n (hybrid_force)"
+                parts.append(f"cartesian/osc/hybrid: pos/quat_wxyz ({c_opt})")
+            if "joint_pd" in custom_inner:
+                parts.append("joint_pd: q_target")
+            if "ik_pd" in custom_inner:
+                parts.append("ik_pd: q_target or pos/quat_wxyz")
+            _ret_hint = "; ".join(parts) or "pos/quat_wxyz or q_target"
+        _custom_code_desc = (
+            'compute_action(obs, goal) receives elapsed_s and zero-based step; '
+            'install tests goal={}, execute passes custom_goal. '
+            f'Return dict by inner_mode: {_ret_hint}; optional stop, reason, or {{"stop": True}}.'
+        )
+        set_ctrl_props["code"] = {"type": "string", "maxLength": 32768, "description": _custom_code_desc}
+        set_ctrl_props["code_path"] = {
+            "type": "string",
+            "maxLength": 256,
+            "description": "Workspace-relative .py path defining compute_action(obs, goal); same contract as 'code'.",
+        }
 
     set_controller_schema: dict[str, Any] = {
         "type": "object",
@@ -272,12 +334,15 @@ def build_real_tool_schemas(
     }
 
     stop_cond_props: dict[str, Any] = {
-        "pos_tol_m": {"type": "number", "minimum": 0.0005, "maximum": 0.1},
-        "ori_tol_rad": {"type": "number", "minimum": 0.005, "maximum": 1.0},
-        "q_tol_rad": {"type": "number", "minimum": 0.002, "maximum": 0.5},
+        "pos_tol_m": {"type": "number", "minimum": 0.0001, "maximum": 0.5},
+        "ori_tol_rad": {"type": "number", "minimum": 0.001, "maximum": 3.2},
+        "q_tol_rad": {"type": "number", "minimum": 0.0005, "maximum": 1.5},
+        "stop_on_settle": {"type": "boolean"},
+        "gripper_on_settle": {"type": "boolean"},
     }
     if has_ft:
-        stop_cond_props["max_force_n"] = {"type": "number", "minimum": 0.5, "maximum": hard_force_n}
+        stop_cond_props["max_force_n"] = {"type": "number", "minimum": 0.1, "maximum": hard_force_n}
+        stop_cond_props["stop_on_contact_lost"] = {"type": "boolean"}
 
     pose_item = {
         "type": "object",
@@ -301,6 +366,8 @@ def build_real_tool_schemas(
         "include_images": {"type": "boolean"},
         "camera_names": {"type": "array", "items": {"type": "string"}, "maxItems": 6},
     }
+    max_rows = joint_waypoint_limit(arm_dof)
+    exec_props["q_waypoints_path"] = {"type": "string", "maxLength": 256, "description": f"At most {max_rows} rows."}
     if dual_arm:
         side_dof = arm_dof // 2
         side_q = {"type": "array", "items": {"type": "number"}, "minItems": side_dof, "maxItems": side_dof}
@@ -309,8 +376,8 @@ def build_real_tool_schemas(
             "arm": {"type": "string", "enum": ["left", "right", "both"]},
             "left_q_target": side_q,
             "right_q_target": side_q,
-            "left_q_waypoints": {"type": "array", "items": side_q, "minItems": 1, "maxItems": 64},
-            "right_q_waypoints": {"type": "array", "items": side_q, "minItems": 1, "maxItems": 64},
+            "left_q_waypoints": {"type": "array", "items": side_q, "minItems": 1, "maxItems": max_rows},
+            "right_q_waypoints": {"type": "array", "items": side_q, "minItems": 1, "maxItems": max_rows},
             "gripper_left": g_val,
             "gripper_right": g_val,
         }
@@ -322,12 +389,13 @@ def build_real_tool_schemas(
             "additionalProperties": False,
             "properties": dual_props,
         }
-        exec_props["q_waypoints_path"] = {"type": "string", "maxLength": 256}
+        if capabilities.get("supports_per_call_gain_override"):
+            exec_props["kp_joint"] = vec_dof
+            exec_props["kd_joint"] = vec_dof
     else:
-        exec_props["ee_poses"] = {"type": "array", "items": pose_item, "minItems": 1, "maxItems": 64}
+        exec_props["ee_poses"] = {"type": "array", "items": pose_item, "minItems": 1, "maxItems": 256}
         exec_props["q_target"] = vec_dof
-        exec_props["q_waypoints"] = {"type": "array", "items": vec_dof, "minItems": 1, "maxItems": 64}
-        exec_props["q_waypoints_path"] = {"type": "string", "maxLength": 256}
+        exec_props["q_waypoints"] = {"type": "array", "items": vec_dof, "minItems": 1, "maxItems": max_rows}
         if has_gripper:
             max_w = float(((capabilities.get("gripper_geometry") or {}).get("width_range_m") or [0.0, 0.15])[1])
             exec_props["gripper"] = {
@@ -346,6 +414,13 @@ def build_real_tool_schemas(
                 exec_props["use_local_frame"] = {"type": "boolean"}
             if capabilities.get("supports_wrench_feedforward"):
                 exec_props["wrench_ff"] = vec6
+            if "joint_traj" in modes:
+                jt_rdf = (limits.get("joint_traj") or {}).get("relative_dynamics_factor") or [0.05, 1.0]
+                exec_props["relative_dynamics_factor"] = {
+                    "type": "number",
+                    "minimum": float(jt_rdf[0]),
+                    "maximum": float(jt_rdf[1]),
+                }
     if "custom" in modes:
         exec_props["custom_goal"] = {"type": "object"}
 
@@ -409,5 +484,5 @@ def build_real_tool_schemas(
 __all__ = [
     "build_real_robot_spec",
     "build_real_robot_system_prompt",
-    "build_real_tool_schemas",
+    "build_real_v3_tool_schemas",
 ]

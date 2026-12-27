@@ -36,13 +36,17 @@ class KinematicsState:
     robot_spheres: object = None
     robot_com: object = None
     robot_collision_geometry: object = None
+    _sphere_links = ()
 
     @property
     def tool_frames(self):
         return self.tool_poses.tool_frames if self.tool_poses is not None else []
 
-    def get_link_spheres(self):
-        return self.robot_spheres
+    def get_link_spheres(self, link_name: str | None = None):
+        if link_name is None or self.robot_spheres is None:
+            return self.robot_spheres
+        indices = [i for i, name in enumerate(self._sphere_links) if name == link_name]
+        return self.robot_spheres[..., indices, :]
 
 
 class Kinematics(_RobotMetaMixin, _Solver):
@@ -56,12 +60,14 @@ class Kinematics(_RobotMetaMixin, _Solver):
     def compute_kinematics(self, joint_state, idxs_env=None):
         if idxs_env is not None:
             raise ValueError("only one collision environment is available")
-        poses, spheres, jacobians = self._fk(
+        poses, spheres, jacobians, links = self._fk(
             joint_state,
             compute_spheres=self._compute_spheres,
             compute_jacobian=self._compute_jacobian,
         )
-        return KinematicsState(tool_poses=poses, tool_jacobians=jacobians, robot_spheres=spheres)
+        state = KinematicsState(tool_poses=poses, tool_jacobians=jacobians, robot_spheres=spheres)
+        state._sphere_links = links
+        return state
 
     @property
     def dof(self):

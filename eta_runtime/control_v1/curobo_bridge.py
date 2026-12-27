@@ -384,8 +384,8 @@ def _validate_lib_call(endpoint: str, body: Any, *, robot_fields: set[str]) -> d
                 raise ValueError(f"{field} batch does not match the request")
     if args.get("seed_q") is not None:
         seed = _lib_numeric(args["seed_q"])
-        if seed.ndim != 3 or seed.shape[0] != batch or seed.shape[1] > 32 or seed.shape[2] > 64:
-            raise ValueError("seed_q must have shape [batch, seeds <= 32, joints <= 64]")
+        if seed.ndim != 3 or seed.shape[0] != batch or seed.shape[1] > 128 or seed.shape[2] > 64:
+            raise ValueError("seed_q must have shape [batch, seeds <= 128, joints <= 64]")
     frames = args.get("tool_frames")
     if frames is not None and (not isinstance(frames, list) or not 1 <= len(frames) <= 16
                                or not all(map(_lib_name, frames)) or len(set(frames)) != len(frames)):
@@ -398,7 +398,7 @@ def _validate_lib_call(endpoint: str, body: Any, *, robot_fields: set[str]) -> d
     if "attached_spheres" in args:
         args["attached_spheres"] = _validate_attached_spheres(args["attached_spheres"])
     for field, low, high in (
-        ("return_seeds", 1, 32), ("max_batch_size", 1, _LIB_MAX_POSES),
+        ("return_seeds", 1, 128), ("max_batch_size", 1, _LIB_MAX_POSES),
         ("max_goalset", 1, _LIB_MAX_GOALSET),
         ("max_attempts", 1, 50), ("outer_iterations", 1, 20),
         ("enable_graph_attempt", -1, 20), ("finetune_attempts", 0, 20),

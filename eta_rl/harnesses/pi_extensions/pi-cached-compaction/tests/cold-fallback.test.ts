@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { after, before, describe, test } from "node:test";
 
-const PI_NODE_MODULES = process.env.PI_NODE_MODULES ?? process.env.PI_NODE_MODULES ?? "node_modules";
+const PI_NODE_MODULES = process.env.PI_NODE_MODULES ?? "node_modules";
 const localNodeModules = new URL("../node_modules", import.meta.url).pathname;
 
 if (!existsSync(join(localNodeModules, "@earendil-works/pi-coding-agent")) && existsSync(PI_NODE_MODULES)) {
@@ -805,5 +805,24 @@ describe("pi-cached-compaction structured cold fallback", () => {
 		const lastTrace = traceLines.findLast((r) => r.session === "sess-tooluse-salvage" && r.event === "compact");
 		assert.equal(lastTrace.outcome, "cached");
 		assert.equal(lastTrace.response.stopReason, "toolUse");
+	});
+
+	test("neutralizes Qwen-VL special tokens for OpenMOSS-Team/ETA-RL-27B model id", async () => {
+		const harness = createHarness(() => makeFakeStream(makeAssistantResponse({ text: "unused" })));
+		const ctx = harness.makeCtx("sess-eta-model-id", []);
+		const out = await harness.emit(
+			"before_provider_request",
+			{
+				payload: {
+					model: "OpenMOSS-Team/ETA-RL-27B",
+					messages: [{ role: "user", content: "Check <|image_pad|> and <|vision_start|>" }],
+				},
+			},
+			ctx,
+		);
+		assert.ok(out && typeof out === "object");
+		const serialized = JSON.stringify(out);
+		assert.equal(serialized.includes("<|image_pad|>"), false);
+		assert.equal(serialized.includes("<|vision_start|>"), false);
 	});
 });

@@ -49,7 +49,7 @@ from .wipe_env import (
     PANDA_TORQUE_LIMITS,
 )
 
-# Default GPFS paths on cluster; override via ETA_LIBERO_PYTHON / ETA_LIBERO_CONFIG_PATH.
+# Optional default paths; override via ETA_LIBERO_PYTHON / ETA_LIBERO_CONFIG_PATH.
 DEFAULT_LIBERO_PYTHON_CANDIDATES: tuple[Path, ...] = (
 )
 DEFAULT_LIBERO_PRO2_PYTHON_CANDIDATES: tuple[Path, ...] = (
@@ -421,6 +421,7 @@ def _build_bddl_disambiguation_notes(
     task_id: int,
     bddl_text: str,
     goal_block: str,
+    stove_front_goal: bool,
 ) -> list[str]:
     """Derive automated multi-instance & ``:init`` spatial-anchor cues from BDDL without coord leaks."""
     suite_name = _base_libero_suite(suite_name)
@@ -638,7 +639,12 @@ def _build_bddl_disambiguation_notes(
                 re.search(r"[a-z0-9_]+" + pat, goal_block)
             )
 
-        if _references_region(r"(?:_front_init_region|_back_init_region|_middle_init_region|_front_region|_front_contain_region|_back_contain_region)\b"):
+        if stove_front_goal:
+            notes.append(
+                "The unmarked 8 x 8 cm table zone lies beyond the burner on the stove's +X side, "
+                "aligned in Y and away from the knob."
+            )
+        elif _references_region(r"(?:_front_init_region|_back_init_region|_middle_init_region|_front_region|_front_contain_region|_back_contain_region)\b"):
             p_note = (
                 "Perspective note: tabletop 'front' and 'back' follow the agentview camera "
                 "perspective ('front' = foreground closer to agentview / farther from the robot "
@@ -903,6 +909,9 @@ def build_audited_libero_instruction(
             task_id=task_id,
             bddl_text=bddl_text,
             goal_block=goal_block,
+            stove_front_goal=any(
+                len(a) == 3 and a[0] == "on" and a[2] == "main_table_stove_front_region" for a in goal_atoms
+            ),
         )
     )
     visual_note = LIBERO_AUDITED_VISUAL_NOTES.get((base_suite, int(task_id)))
@@ -1202,7 +1211,7 @@ class LiberoPandaEnv:
         return f"{desc} {_contact_force_safety_note(self.scene.force_violation_n, self.scene.force_guard_n)}"
 
     def raw_task_description(self) -> str:
-        """Return the unmodified upstream LIBERO / LIBERO-PRO language plus generic safety boilerplate."""
+        """Return the original upstream LIBERO / LIBERO-PRO language plus generic safety boilerplate."""
         raw = str(getattr(self, "task_language", "") or "").strip()
         desc = (raw.rstrip(".") + ".") if raw else f"Complete {self.task_name}."
         if getattr(self, "_has_table", True):

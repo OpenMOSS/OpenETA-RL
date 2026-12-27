@@ -51,7 +51,7 @@ from ._subprocess_env import (
 
 from .wipe_env import DEFAULT_IMAGE_HEIGHT, DEFAULT_IMAGE_WIDTH
 
-# Default GPFS paths on cluster; override via ETA_ROBOTWIN_PYTHON / ETA_ROBOTWIN_ROOT / ETA_ROBOTWIN_VULKAN_ICD.
+# Optional default paths; override via ETA_ROBOTWIN_PYTHON / ETA_ROBOTWIN_ROOT / ETA_ROBOTWIN_VULKAN_ICD.
 DEFAULT_ROBOTWIN_PYTHON_CANDIDATES: tuple[Path, ...] = (
 )
 DEFAULT_ROBOTWIN_ROOT_CANDIDATES: tuple[Path, ...] = (
@@ -413,7 +413,7 @@ def build_raw_robotwin_instruction(
     raw_description: str = "",
     object_labels: dict[str, str] | None = None,
 ) -> str:
-    """Return the unmodified upstream RoboTwin instruction (only resolving ``{A}``/``{B}``/``{a}`` templates)."""
+    """Return the original upstream RoboTwin instruction (only resolving ``{A}``/``{B}``/``{a}`` templates)."""
     cleaned = re.sub(r"[<>]", "", raw_description).strip()
     if object_labels:
         safe_labels = {
@@ -622,6 +622,7 @@ class RoboTwinSceneConfig:
             "gripper_slew_step_per_tick": GRIPPER_SLEW_STEP,
             "runner_force_guard_n": self.force_guard_n,
             "contact_force_signal": "substep_averaged_contact_vector_asymmetric_filter",
+            "force_stop_arm": "single active arm, otherwise max across arms",
             "max_episode_time_s": self.max_episode_time_s,
             "has_gripper": True,
             "gripper_width_range_m": [ALOHA_GRIPPER_MIN_WIDTH_M, ALOHA_GRIPPER_MAX_WIDTH_M],
@@ -953,7 +954,7 @@ class RoboTwinEnv:
         )
 
     def raw_task_description(self) -> str:
-        """Return the unmodified upstream RoboTwin instruction plus generic ALOHA embodiment note."""
+        """Return the original upstream RoboTwin instruction plus generic ALOHA embodiment note."""
         base = build_raw_robotwin_instruction(
             self.task_name,
             raw_description=self._raw_description,

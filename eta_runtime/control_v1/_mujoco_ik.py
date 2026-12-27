@@ -13,25 +13,13 @@ from scipy.spatial.transform import Rotation
 
 if __package__:
     from ._mujoco_support import arm_site_jacobian, panda_site_fk
-    from .control_math import (
-        MUJOCO_CONTROL_SUBSTEPS,
-        MUJOCO_FT_EMA_ALPHA,
-        lift_periodic_nearest as _lift_periodic_nearest,
-        nullspace_ik_step,
-        safe_ik_joint_bounds as _safe_ik_joint_bounds,
-        unlimited_hinge_mask as _unlimited_hinge_mask,
-    )
+    from .control_math import MUJOCO_CONTROL_SUBSTEPS, MUJOCO_FT_EMA_ALPHA
+    from .controllers import _solve_ik_with_status
     from ._subprocess_env import _validate_render_resolution
 else:
     from _mujoco_support import arm_site_jacobian, panda_site_fk
-    from control_math import (
-        MUJOCO_CONTROL_SUBSTEPS,
-        MUJOCO_FT_EMA_ALPHA,
-        lift_periodic_nearest as _lift_periodic_nearest,
-        nullspace_ik_step,
-        safe_ik_joint_bounds as _safe_ik_joint_bounds,
-        unlimited_hinge_mask as _unlimited_hinge_mask,
-    )
+    from control_math import MUJOCO_CONTROL_SUBSTEPS, MUJOCO_FT_EMA_ALPHA
+    from controllers import _solve_ik_with_status
     from _subprocess_env import _validate_render_resolution
 
 
@@ -108,53 +96,12 @@ def _solve_nullspace_ik(
     """Solve IK using the worker session's lazily initialized model and site."""
     self._ensure_ik_model()
     assert self._ik_model is not None
-    m = self._ik_model
-    sid = self._ik_ee_site_id
-    t_pos = np.asarray(target_pos, dtype=np.float64).reshape(3)
-    t_R = np.asarray(target_R, dtype=np.float64).reshape(3, 3)
-    q = np.asarray(q_init, dtype=np.float64).copy()
-    n_arm = len(q)
-    d_tmp = mujoco.MjData(m)
-    jacp = np.zeros((3, m.nv), dtype=np.float64)
-    jacr = np.zeros((3, m.nv), dtype=np.float64)
-    j_low, j_high = _safe_ik_joint_bounds(m, n_arm, margin=0.05, q_init=q)
-    eff_q_null: Any = q_null
-    if q_null is not None:
-        periodic = _unlimited_hinge_mask(m, n_arm)
-        if bool(np.any(periodic)):
-            q_null_1d = np.asarray(q_null, dtype=np.float64).reshape(-1)
-            if q_null_1d.size == n_arm:
-                eff_q_null = _lift_periodic_nearest(q_null_1d, q, periodic)
-    for _ in range(int(iters)):
-        d_tmp.qpos[:n_arm] = q
-        mujoco.mj_forward(m, d_tmp)
-        p = d_tmp.site_xpos[sid]
-        R = d_tmp.site_xmat[sid].reshape(3, 3)
-        ep = t_pos - p
-        er = Rotation.from_matrix(t_R @ R.T).as_rotvec()
-        last_pos_err = float(np.linalg.norm(ep))
-        last_ori_err = float(np.linalg.norm(er))
-        if last_pos_err < 5e-4 and last_ori_err < 3e-3 and float(k_null) == 0.0:
-            break
-        mujoco.mj_jacSite(m, d_tmp, jacp, jacr, sid)
-        J = np.vstack([jacp[:, :n_arm], jacr[:, :n_arm]])
-        q = nullspace_ik_step(
-            q, p, R, t_pos, t_R, J, q_null=eff_q_null, k_null=float(k_null),
-            null_weights=null_weights, j_low=j_low, j_high=j_high, orientation_error=er,
-        )
-    else:
-        d_tmp.qpos[:n_arm] = q
-        mujoco.mj_forward(m, d_tmp)
-        p = d_tmp.site_xpos[sid]
-        R = d_tmp.site_xmat[sid].reshape(3, 3)
-        last_pos_err = float(np.linalg.norm(t_pos - p))
-        last_ori_err = float(np.linalg.norm(Rotation.from_matrix(t_R @ R.T).as_rotvec()))
-    converged = bool(last_pos_err < 5e-4 and last_ori_err < 3e-3)
-    self._last_ik_status = {
-        "converged": converged,
-        "pos_err_m": round(last_pos_err, 6),
-        "ori_err_rad": round(last_ori_err, 6),
-    }
+    q, self._last_ik_status = _solve_ik_with_status(
+        self._ik_model, self._ik_ee_site_id,
+        np.asarray(target_pos, dtype=np.float64).reshape(3), np.asarray(target_R, dtype=np.float64).reshape(3, 3),
+        q_init, q_null=q_null, k_null=float(k_null), null_weights=null_weights, iters=int(iters),
+        rotation_error=lambda cur, target: Rotation.from_matrix(target @ cur.T).as_rotvec(),
+    )
     return q.tolist()
 
 

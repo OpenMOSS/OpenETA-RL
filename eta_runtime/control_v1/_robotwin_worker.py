@@ -26,10 +26,10 @@ if __name__ == "__main__":
 
     install_owner_pid_watchdog()
 
-# Reserve real binary stdout before any third-party imports print warnings.
-_PROTO_OUT = os.fdopen(os.dup(1), "wb", buffering=0)
-os.dup2(2, 1)
-sys.stdout = sys.stderr
+    # Reserve binary stdout for the worker protocol before importing dependencies.
+    _PROTO_OUT = os.fdopen(os.dup(1), "wb", buffering=0)
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -40,24 +40,20 @@ if __package__:
         apply_dual_arm_ik_policy,
         robotwin_clamp_continuous_ik_step, robotwin_evaluate_ik_candidate,
         robotwin_gripper_width_from_val, robotwin_step_gripper_val, robotwin_val_from_gripper_width,
-        ALOHA_ELBOW_CLEARANCE_M, ALOHA_ELBOW_DOWN_J2_RAD, ALOHA_ELBOW_UP_MIN_J3_RAD, ALOHA_ELBOW_UP_SEED_ARM,
-        ALOHA_JOINT2_MIN_RAD, ALOHA_JOINT3_MIN_RAD, ALOHA_JOINT4_MAX_RAD, ALOHA_JOINT4_MIN_RAD,
-        ALOHA_JOINT5_ABS_RAD, ALPHA_FT_EMA, ALPHA_FT_RELEASE_EMA,
+        ALOHA_ELBOW_CLEARANCE_M, ALOHA_ELBOW_UP_SEED_ARM,
         ARM_DRIVE_FORCE_LIMIT_NM,
         CONTINUOUS_IK_HOLD_ORI_TOL_RAD, CONTINUOUS_IK_HOLD_POS_TOL_M,
         GRIPPER_DRIVE_FORCE_LIMIT_N, GRIPPER_MAX_WIDTH_M, GRIPPER_MIN_WIDTH_M, GRIPPER_SLEW_STEP,
         IK_MAX_ITERATIONS, IK_ORI_TOL_RAD, IK_POS_TOL_M,
         MAX_ARM_DRIVE_DAMPING, MAX_ARM_DRIVE_STIFFNESS,
-        MAX_ARM_JOINT_ABS_RAD, MAX_ARM_JOINT_SLEW_RAD_S,
-        MAX_ARM_JOINT_VEL_RAD_S, MAX_CONTINUOUS_IK_DQ_RAD,
-        MAX_DYNAMIC_BODY_ANG_VEL_RAD_S, MAX_DYNAMIC_BODY_LIN_VEL_M_S,
+        MAX_ARM_JOINT_SLEW_RAD_S,
+        MAX_ARM_JOINT_VEL_RAD_S, MAX_DYNAMIC_BODY_ANG_VEL_RAD_S, MAX_DYNAMIC_BODY_LIN_VEL_M_S,
         MAX_GRIPPER_DRIVE_DAMPING, MAX_GRIPPER_DRIVE_STIFFNESS, MAX_GRIPPER_SLEW_STEP,
-        MAX_STEP_DQ_RAD,
-        MAX_SUBSTEP_CONTACT_FORCE_N, MIN_GRIPPER_SLEW_STEP, MIN_SOLVER_VELOCITY_ITERATIONS, PHYSICS_SUBSTEPS,
+        MIN_GRIPPER_SLEW_STEP, MIN_SOLVER_VELOCITY_ITERATIONS, PHYSICS_SUBSTEPS,
         _FIXED_BASE_LINK_NAMES, _clamp_physical_arm_limits, _collect_finger_joint_indices,
         _compute_substep_arm_forces, _continuous_ik_dls_step, _continuous_ik_max_dq, _is_elbow_down_arm,
         _parse_urdf_joint_limits, _rewrite_urdf_arm_limits, _update_filtered_arm_forces,
-        _valid_limit_pair, _wrap_revolute_angles_to_limits, _zero_arm_forces,
+        _wrap_revolute_angles_to_limits, _zero_arm_forces,
     )
     from ._robotwin_scene import _RoboTwinSceneMixin, _mat4_to_pose7, _pose7_to_mat4 as _pose7_to_mat4, _quat_wxyz_to_rot
 else:
@@ -66,24 +62,20 @@ else:
         apply_dual_arm_ik_policy,
         robotwin_clamp_continuous_ik_step, robotwin_evaluate_ik_candidate,
         robotwin_gripper_width_from_val, robotwin_step_gripper_val, robotwin_val_from_gripper_width,
-        ALOHA_ELBOW_CLEARANCE_M, ALOHA_ELBOW_DOWN_J2_RAD, ALOHA_ELBOW_UP_MIN_J3_RAD, ALOHA_ELBOW_UP_SEED_ARM,
-        ALOHA_JOINT2_MIN_RAD, ALOHA_JOINT3_MIN_RAD, ALOHA_JOINT4_MAX_RAD, ALOHA_JOINT4_MIN_RAD,
-        ALOHA_JOINT5_ABS_RAD, ALPHA_FT_EMA, ALPHA_FT_RELEASE_EMA,
+        ALOHA_ELBOW_CLEARANCE_M, ALOHA_ELBOW_UP_SEED_ARM,
         ARM_DRIVE_FORCE_LIMIT_NM,
         CONTINUOUS_IK_HOLD_ORI_TOL_RAD, CONTINUOUS_IK_HOLD_POS_TOL_M,
         GRIPPER_DRIVE_FORCE_LIMIT_N, GRIPPER_MAX_WIDTH_M, GRIPPER_MIN_WIDTH_M, GRIPPER_SLEW_STEP,
         IK_MAX_ITERATIONS, IK_ORI_TOL_RAD, IK_POS_TOL_M,
         MAX_ARM_DRIVE_DAMPING, MAX_ARM_DRIVE_STIFFNESS,
-        MAX_ARM_JOINT_ABS_RAD, MAX_ARM_JOINT_SLEW_RAD_S,
-        MAX_ARM_JOINT_VEL_RAD_S, MAX_CONTINUOUS_IK_DQ_RAD,
-        MAX_DYNAMIC_BODY_ANG_VEL_RAD_S, MAX_DYNAMIC_BODY_LIN_VEL_M_S,
+        MAX_ARM_JOINT_SLEW_RAD_S,
+        MAX_ARM_JOINT_VEL_RAD_S, MAX_DYNAMIC_BODY_ANG_VEL_RAD_S, MAX_DYNAMIC_BODY_LIN_VEL_M_S,
         MAX_GRIPPER_DRIVE_DAMPING, MAX_GRIPPER_DRIVE_STIFFNESS, MAX_GRIPPER_SLEW_STEP,
-        MAX_STEP_DQ_RAD,
-        MAX_SUBSTEP_CONTACT_FORCE_N, MIN_GRIPPER_SLEW_STEP, MIN_SOLVER_VELOCITY_ITERATIONS, PHYSICS_SUBSTEPS,
+        MIN_GRIPPER_SLEW_STEP, MIN_SOLVER_VELOCITY_ITERATIONS, PHYSICS_SUBSTEPS,
         _FIXED_BASE_LINK_NAMES, _clamp_physical_arm_limits, _collect_finger_joint_indices,
         _compute_substep_arm_forces, _continuous_ik_dls_step, _continuous_ik_max_dq, _is_elbow_down_arm,
         _parse_urdf_joint_limits, _rewrite_urdf_arm_limits, _update_filtered_arm_forces,
-        _valid_limit_pair, _wrap_revolute_angles_to_limits, _zero_arm_forces,
+        _wrap_revolute_angles_to_limits, _zero_arm_forces,
     )
     from _robotwin_scene import _RoboTwinSceneMixin, _mat4_to_pose7, _pose7_to_mat4 as _pose7_to_mat4, _quat_wxyz_to_rot
 

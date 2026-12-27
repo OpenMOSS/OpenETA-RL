@@ -1486,7 +1486,7 @@ def _install_appliance_update_fixes(env: Any) -> tuple[list[Any], list[Any]]:
 
 
 def _install_robocasa_mjcf_tempdir_fix(mjcf_cls: type[Any] | None = None) -> bool:
-    """Stage MJCFObject XML via local TMPDIR symlink so upstream never writes beside GPFS assets."""
+    """Stage MJCFObject XML via local TMPDIR symlink so upstream never writes beside shared read-only assets."""
     if mjcf_cls is None:
         try:
             from robocasa.models.objects.objects import MJCFObject as mjcf_cls

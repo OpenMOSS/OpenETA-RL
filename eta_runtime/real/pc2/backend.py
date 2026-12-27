@@ -1,4 +1,4 @@
-"""PC2 real-robot backend bridging NUC client, cameras, sandbox, and Clean MCP."""
+"""PC2 Real-Robot Control backend bridging NUC client, cameras, sandbox, and Clean MCP."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from eta_runtime.control_v1.sandbox import CustomControllerError, SandboxedTorqu
 from eta_runtime.mcp.result import CameraFrame
 
 from .client import NucClientError, NucControlClient
-from .contracts import build_real_robot_spec, build_real_robot_system_prompt, build_real_tool_schemas
+from .contracts import build_real_robot_spec, build_real_robot_system_prompt, build_real_v3_tool_schemas, joint_waypoint_limit
 
 
 CameraProvider = Callable[[Sequence[str] | None], dict[str, dict[str, Any]]]
@@ -86,6 +86,11 @@ class RealRobotBackend:
         self.robot_dir = self.workspace_dir / "robot"
         for d in (self.obs_dir, self.traces_dir, self.robot_dir):
             d.mkdir(parents=True, exist_ok=True)
+        sdk_link = self.workspace_dir / "robot_sdk"
+        if not sdk_link.exists():
+            from eta_runtime.landlock import stage_robot_sdk
+
+            sdk_link.symlink_to(stage_robot_sdk())
 
         self.capabilities = self.nuc.get_capabilities()
         self._active_controller: dict[str, Any] = dict(self.capabilities.get("active_controller") or {"mode": self.capabilities.get("default_mode", "joint_traj")})
@@ -96,10 +101,10 @@ class RealRobotBackend:
         self._capture_count = 0
         self._last_capture_id: str | None = None
         self._state_emitted = False
-        self._closing = False
+        self._submit_requested = False
         self._submitted = False
         self._active_segment_id: int | None = None
-        self._cancel_evt = asyncio.Event()
+        self._submit_stop: dict[str, Any] | NucClientError | None = None
         self._lock = asyncio.Lock()
 
         # Probe initial cameras for robot_spec.json static camera metadata
@@ -109,7 +114,7 @@ class RealRobotBackend:
                 raw_cams = self._camera_provider(None)
                 for cname, cdata in raw_cams.items():
                     rgb = np.asarray(cdata["rgb"], dtype=np.uint8)
-                    init_cams_meta[cname] = {
+                    cam_meta: dict[str, Any] = {
                         "wh": [int(rgb.shape[1]), int(rgb.shape[0])],
                         "pixel_origin": cdata.get("pixel_origin", self._pixel_origin),
                         "camera_frame_target": cdata.get("camera_frame_target", self._camera_frame_target),
@@ -117,10 +122,12 @@ class RealRobotBackend:
                         "far_m": cdata.get("far_m", 3.0),
                         "mounted_on": cdata.get("mounted_on", "world"),
                         "intrinsic": np.asarray(cdata["intrinsic"], dtype=np.float64).tolist(),
-                        "camera_to_world": np.asarray(cdata["camera_to_world"], dtype=np.float64).tolist()
-                        if cdata.get("camera_to_world") is not None
-                        else None,
                     }
+                    if cdata.get("camera_to_world") is not None:
+                        cam_meta["camera_to_world"] = np.asarray(cdata["camera_to_world"], dtype=np.float64).tolist()
+                    if cdata.get("camera_to_base") is not None:
+                        cam_meta["camera_to_base"] = np.asarray(cdata["camera_to_base"], dtype=np.float64).tolist()
+                    init_cams_meta[cname] = cam_meta
             except Exception:
                 init_cams_meta = {}
 
@@ -156,7 +163,7 @@ class RealRobotBackend:
         )
 
     def tool_schemas(self) -> dict[str, dict[str, Any]]:
-        return build_real_tool_schemas(self.capabilities, has_curobo=self.curobo_planner is not None)
+        return build_real_v3_tool_schemas(self.capabilities, has_curobo=self.curobo_planner is not None)
 
     def _publish_state(self, state: dict[str, Any]) -> None:
         snap = {
@@ -223,9 +230,6 @@ class RealRobotBackend:
                 c_entry["camera_to_world"] = np.asarray(cdata["camera_to_world"], dtype=np.float64).tolist()
             elif cdata.get("camera_to_base") is not None:
                 c_entry["camera_to_base"] = np.asarray(cdata["camera_to_base"], dtype=np.float64).tolist()
-            for opt_key in ("t_capture_ns", "ee_shift_during_capture_m", "wrist_pose_stale"):
-                if opt_key in cdata and cdata[opt_key] is not None:
-                    c_entry[opt_key] = cdata[opt_key]
             manifest_cams[cname] = c_entry
             views_out[cname] = {"wh": [w, h], "rgb": c_entry["rgb_path"], "depth": depth_rel}
             if include_frames:
@@ -263,11 +267,6 @@ class RealRobotBackend:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         results: dict[str, list[list[float] | None]] = {}
         for cname, coords in point_queries.items():
-            cam_meta = (manifest.get("cameras") or {}).get(cname)
-            if isinstance(cam_meta, dict) and cam_meta.get("wrist_pose_stale"):
-                raise ValueError(
-                    f"camera {cname!r} moved >5 mm during capture; re-observe while stationary before 3D point_queries"
-                )
             parsed = parse_manifest_camera(manifest, cname, strict=True)
             depth_path = cap_dir / f"{cname}_depth.npy"
             if not depth_path.is_file():
@@ -353,13 +352,13 @@ class RealRobotBackend:
         if not resolved.is_file():
             raise FileNotFoundError(f"code_path {code_path!r} not found")
         text = resolved.read_text(encoding="utf-8")
-        if len(text) > 32768:
-            raise ValueError("custom policy code exceeds 32768 chars")
+        if len(text) > 262144:
+            raise ValueError("custom policy code exceeds 262144 chars")
         return text
 
     async def set_controller(self, params: dict[str, Any]) -> tuple[dict[str, Any], list[CameraFrame]]:
         async with self._lock:
-            if self._submitted or self._closing:
+            if self._submit_requested:
                 raise RuntimeError("episode already submitted")
             req = dict(params)
             mode = str(req.get("mode", ""))
@@ -373,25 +372,31 @@ class RealRobotBackend:
                 src = str(code) if code is not None else self._read_workspace_code(str(code_path))
                 rate_hz = float(req.get("rate_hz") or 30.0)
                 st0 = self.nuc.state()
-                pol = SandboxedTorquePolicy(
-                    src,
-                    robot_spec=str(self.robot_dir / "robot_spec.json"),
-                    step_timeout_s=max(0.05, 0.8 / max(5.0, rate_hz)),
-                    uid=self._sandbox_uid,
-                    action_space="bounded_reference",
-                    dof=int(self.capabilities["arm_dof"]),
-                    dual_arm=bool(self.capabilities.get("dual_arm", False)),
-                    side_dof=int(self.capabilities["arm_dof"]) // 2 if self.capabilities.get("dual_arm") else None,
-                    workspace_dir=self.workspace_dir,
-                )
+                pol_kwargs: dict[str, Any] = {
+                    "robot_spec": str(self.robot_dir / "robot_spec.json"),
+                    "step_timeout_s": max(0.12, 0.9 / max(5.0, rate_hz)),
+                    "uid": self._sandbox_uid,
+                    "action_space": "bounded_reference",
+                    "dof": int(self.capabilities["arm_dof"]),
+                    "dual_arm": bool(self.capabilities.get("dual_arm", False)),
+                    "side_dof": int(self.capabilities["arm_dof"]) // 2 if self.capabilities.get("dual_arm") else None,
+                    "workspace_dir": self.workspace_dir,
+                }
+                # Disposable dry-run validation so stateful policies start fresh at execute().
+                inner_mode = str(req.get("inner_mode") or self._active_controller.get("inner_mode") or "cartesian_impedance")
+                dry_pol = SandboxedTorquePolicy(src, **pol_kwargs)
                 try:
-                    # Zero-motion dry-run validation on live state before installing
-                    pol.evaluate_action(st0, {})
-                except Exception:
-                    pol.close()
-                    raise
-                new_policy = pol
-                self._custom_rate_hz = rate_hz
+                    dry_act = dry_pol.evaluate_action({**st0, "elapsed_s": 0.0, "step": 0}, {}, dry_run=True)
+                    if not dry_act.stop:
+                        if inner_mode in ("cartesian_impedance", "osc", "hybrid_force") and (
+                            dry_act.q_target is not None or dry_act.q_left is not None or dry_act.q_right is not None
+                        ):
+                            raise ValueError(f"custom policy returned joint target for Cartesian inner_mode={inner_mode!r}; return pos/quat_wxyz")
+                        if inner_mode == "joint_pd" and (dry_act.pos is not None or dry_act.quat_wxyz is not None):
+                            raise ValueError("custom policy returned pos/quat_wxyz for inner_mode='joint_pd'; return q_target or q_left/q_right")
+                finally:
+                    dry_pol.close()
+                new_policy = SandboxedTorquePolicy(src, **pol_kwargs)
 
             try:
                 nuc_rep = self.nuc.configure(req)
@@ -403,10 +408,12 @@ class RealRobotBackend:
                 self._custom_policy.close()
             self._custom_policy = new_policy
             self._active_controller = dict(nuc_rep.get("active_controller") or {})
+            if new_policy is not None:
+                self._custom_rate_hz = float(self._active_controller.get("rate_hz", rate_hz))
             self._publish_state(self.nuc.state())
             return nuc_rep, []
 
-    def _load_q_waypoints_file(self, path_str: str) -> list[list[float]]:
+    def _load_q_waypoints_file(self, path_str: str, *, expected_dof: int | None = None) -> list[list[float]]:
         rel = Path(path_str)
         if rel.is_absolute():
             raise ValueError("q_waypoints_path must be relative to workspace")
@@ -419,22 +426,34 @@ class RealRobotBackend:
             with np.load(resolved, allow_pickle=False) as z:
                 key = "q" if "q" in z.files else z.files[0]
                 arr = z[key]
+        elif resolved.suffix == ".json":
+            raw_j = json.loads(resolved.read_text(encoding="utf-8"))
+            if isinstance(raw_j, dict):
+                raw_j = raw_j.get("q_waypoints") or raw_j.get("q") or raw_j.get("waypoints")
+            arr = np.asarray(raw_j, dtype=np.float64)
         else:
-            raise ValueError(f"unsupported q_waypoints_path suffix {resolved.suffix!r} (expected .npy or .npz)")
+            raise ValueError(f"unsupported q_waypoints_path suffix {resolved.suffix!r} (expected .npy, .npz, or .json)")
         arr = np.asarray(arr, dtype=np.float64)
         if arr.ndim == 1:
             arr = arr.reshape(1, -1)
-        if arr.ndim != 2 or arr.shape[1] != int(self.capabilities["arm_dof"]):
-            raise ValueError(f"q_waypoints shape {arr.shape} does not match arm_dof={self.capabilities['arm_dof']}")
-        if arr.shape[0] > 64:
-            idx = np.linspace(0, arr.shape[0] - 1, 64).round().astype(int)
-            arr = arr[idx]
+        exp_cols = int(expected_dof) if expected_dof is not None else int(self.capabilities["arm_dof"])
+        if arr.ndim != 2 or arr.shape[1] != exp_cols:
+            raise ValueError(f"q_waypoints shape {arr.shape} does not match expected dof={exp_cols}")
+        limit = joint_waypoint_limit(int(self.capabilities["arm_dof"]))
+        if arr.shape[0] > limit:
+            raise ValueError(f"q_waypoints has {arr.shape[0]} rows, maximum is {limit}")
         return arr.tolist()
 
-    def _normalize_gripper_arg(self, g: Any) -> float | None:
+    def _normalize_gripper_arg(self, g: Any, *, arm: str | None = None) -> float | None:
         if g is None:
             return None
-        w_range = ((self.capabilities.get("gripper_geometry") or {}).get("width_range_m")) or [0.0, 0.085]
+        w_range = None
+        if arm and isinstance(self.capabilities.get("arms"), dict):
+            arm_geo = (self.capabilities["arms"].get(str(arm)) or {}).get("gripper_geometry")
+            if isinstance(arm_geo, dict):
+                w_range = arm_geo.get("width_range_m")
+        if w_range is None:
+            w_range = ((self.capabilities.get("gripper_geometry") or {}).get("width_range_m")) or [0.0, 0.085]
         if isinstance(g, str):
             low = g.strip().lower()
             if low == "open":
@@ -456,13 +475,35 @@ class RealRobotBackend:
                 arrays["q"] = np.asarray([s["q"] for s in samples], dtype=np.float64)
             if samples[0].get("dq") is not None:
                 arrays["dq"] = np.asarray([s["dq"] for s in samples], dtype=np.float64)
+            if samples[0].get("tau_ext_hat_nm") is not None:
+                arrays["tau_ext_hat_nm"] = np.asarray([s["tau_ext_hat_nm"] for s in samples], dtype=np.float64)
             if samples[0].get("ee_pos_m") is not None:
-                arrays["ee_pos"] = np.asarray([s["ee_pos_m"] for s in samples], dtype=np.float64)
+                ee_pos_arr = np.asarray([s["ee_pos_m"] for s in samples], dtype=np.float64)
+                arrays["ee_pos"] = ee_pos_arr
+                arrays["ee_pos_m"] = ee_pos_arr
             if samples[0].get("ee_quat_wxyz") is not None:
-                arrays["ee_quat"] = np.asarray([s["ee_quat_wxyz"] for s in samples], dtype=np.float64)
-            if samples[0].get("force_norm_n") is not None:
-                arrays["force"] = np.asarray(
+                ee_quat_arr = np.asarray([s["ee_quat_wxyz"] for s in samples], dtype=np.float64)
+                arrays["ee_quat"] = ee_quat_arr
+                arrays["ee_quat_wxyz"] = ee_quat_arr
+            if any(s.get("force_norm_n") is not None for s in samples):
+                force_arr = np.asarray(
                     [np.nan if s.get("force_norm_n") is None else float(s["force_norm_n"]) for s in samples],
+                    dtype=np.float64,
+                )
+                arrays["force"] = force_arr
+                arrays["force_norm_n"] = force_arr
+            if any(s.get("wrench_world_n_nm") is not None for s in samples):
+                w_arr = np.asarray(
+                    [[np.nan] * 6 if s.get("wrench_world_n_nm") is None else s["wrench_world_n_nm"] for s in samples],
+                    dtype=np.float64,
+                )
+                arrays["wrench_world"] = w_arr
+                arrays["wrench_world_n_nm"] = w_arr
+            if any("wrench_valid" in s for s in samples):
+                arrays["wrench_valid"] = np.asarray([bool(s.get("wrench_valid", False)) for s in samples], dtype=np.bool_)
+            if any(s.get("gripper_width_m") is not None for s in samples):
+                arrays["gripper_width_m"] = np.asarray(
+                    [np.nan if s.get("gripper_width_m") is None else float(s["gripper_width_m"]) for s in samples],
                     dtype=np.float64,
                 )
         out_path = self.traces_dir / f"trace_{segment:04d}.npz"
@@ -470,7 +511,7 @@ class RealRobotBackend:
 
     async def execute(self, params: dict[str, Any]) -> tuple[dict[str, Any], list[CameraFrame]]:
         async with self._lock:
-            if self._submitted or self._closing:
+            if self._submit_requested:
                 raise RuntimeError("episode already submitted")
             req = dict(params)
             include_images = bool(req.pop("include_images", False))
@@ -496,29 +537,64 @@ class RealRobotBackend:
                 goal["q_target"] = list(req["q_target"])
             if req.get("q_waypoints") is not None:
                 goal["q_waypoints"] = [list(q) for q in req["q_waypoints"]]
-            if req.get("q_waypoints_path") is not None:
-                goal["q_waypoints"] = self._load_q_waypoints_file(str(req["q_waypoints_path"]))
             if req.get("dual_arm") is not None:
                 da = dict(req["dual_arm"])
-                for g_key in ("gripper_left", "gripper_right"):
+                for side in ("left", "right"):
+                    g_key = f"gripper_{side}"
                     if da.get(g_key) is not None:
-                        da[g_key] = self._normalize_gripper_arg(da[g_key])
+                        da[g_key] = self._normalize_gripper_arg(da[g_key], arm=side)
+                if req.get("q_waypoints_path") is not None:
+                    arm_sel = da.get("arm")
+                    if arm_sel in ("left", "right"):
+                        side_dof = int(self.capabilities["arm_dof"]) // 2
+                        da[f"{arm_sel}_q_waypoints"] = self._load_q_waypoints_file(str(req["q_waypoints_path"]), expected_dof=side_dof)
+                    else:
+                        goal["q_waypoints"] = self._load_q_waypoints_file(str(req["q_waypoints_path"]))
                 goal["dual_arm"] = da
+            elif req.get("q_waypoints_path") is not None:
+                goal["q_waypoints"] = self._load_q_waypoints_file(str(req["q_waypoints_path"]))
             if req.get("gripper") is not None:
                 goal["gripper"] = self._normalize_gripper_arg(req["gripper"])
             if req.get("custom_goal") is not None:
                 goal["custom_goal"] = dict(req["custom_goal"])
 
+            # Guard against mode/goal mismatches so built-in targets never silently replay an old custom policy!
+            cur_mode = self._active_controller.get("mode")
+            has_builtin_arm = any(goal.get(k) is not None for k in ("ee_poses", "q_target", "q_waypoints")) or (
+                isinstance(goal.get("dual_arm"), dict)
+                and any(
+                    goal["dual_arm"].get(k) is not None
+                    for k in ("left_q_target", "right_q_target", "left_q_waypoints", "right_q_waypoints", "left_pose", "right_pose")
+                )
+            )
+            has_only_gripper = (not has_builtin_arm) and (goal.get("custom_goal") is None) and (
+                goal.get("gripper") is not None
+                or (
+                    isinstance(goal.get("dual_arm"), dict)
+                    and (goal["dual_arm"].get("gripper_left") is not None or goal["dual_arm"].get("gripper_right") is not None)
+                )
+            )
+            if has_builtin_arm and goal.get("custom_goal") is not None:
+                raise ValueError("cannot combine built-in ee_poses/q_target/q_waypoints with custom_goal in the same execute() call")
+            if cur_mode == "custom":
+                if not has_builtin_arm and not has_only_gripper and self._custom_policy is None:
+                    raise RuntimeError(
+                        "NUC controller mode is 'custom' but no custom policy is loaded in this backend; "
+                        "call set_controller(...) to install a policy or switch mode first."
+                    )
+            elif goal.get("custom_goal") is not None:
+                raise ValueError(
+                    f"custom_goal requires set_controller(mode='custom', ...); active mode is {cur_mode!r}"
+                )
+
             overrides = {
                 k: req[k]
-                for k in ("kp_pos", "kp_ori", "damping", "kp_joint", "kd_joint", "use_local_frame", "wrench_ff")
+                for k in ("kp_pos", "kp_ori", "damping", "kp_joint", "kd_joint", "use_local_frame", "wrench_ff", "relative_dynamics_factor")
                 if req.get(k) is not None
             }
 
             self._segment_count += 1
             seg_id = self._segment_count
-            self._cancel_evt.clear()
-            self._active_segment_id = seg_id
             st_fresh = self.nuc.state()
             start_body = {
                 "sample_id": st_fresh.get("sample_id"),
@@ -527,28 +603,22 @@ class RealRobotBackend:
                 "duration_s": req.get("duration_s"),
                 "stop_conditions": req.get("stop_conditions") or {},
             }
-            seg_started = False
+            self._active_segment_id = seg_id
             try:
                 start_rep = self.nuc.start(seg_id, start_body)
                 if "immediate_result" in start_rep:
                     seg_res = start_rep["immediate_result"]
                 else:
-                    seg_started = True
                     seg_res = await self._drive_active_segment(
                         seg_id,
                         duration_s=float(start_rep.get("duration_s", 10.0)),
                         custom_goal=goal.get("custom_goal") or {},
+                        use_custom_policy=(cur_mode == "custom" and not has_builtin_arm),
                     )
-                    seg_started = False
-            except BaseException:
-                if seg_started:
-                    try:
-                        self.nuc.stop(seg_id, reason="execute_cancelled")
-                    except Exception:
-                        pass
-                raise
             finally:
                 self._active_segment_id = None
+                self._submit_stop = None
+                self.nuc.retire_segment(seg_id)
 
             self._step_count += 1
             self._write_segment_trace(seg_id, seg_res)
@@ -586,16 +656,24 @@ class RealRobotBackend:
         *,
         duration_s: float,
         custom_goal: dict[str, Any],
+        use_custom_policy: bool = True,
     ) -> dict[str, Any]:
-        is_custom = self._active_controller.get("mode") == "custom" and self._custom_policy is not None
+        is_custom = use_custom_policy and self._active_controller.get("mode") == "custom" and self._custom_policy is not None
         period_s = (1.0 / max(5.0, self._custom_rate_hz)) if is_custom else 0.05
         t_start = time.monotonic()
         deadline = t_start + duration_s + 2.0
         step_idx = 0
 
-        while time.monotonic() < deadline:
-            if self._cancel_evt.is_set():
-                return self.nuc.stop(seg_id, reason="preempted_by_submit")
+        while True:
+            if self._submit_stop is not None:
+                terminal = self.nuc.pop_segment_result(seg_id, timeout_s=0)
+                if terminal is not None:
+                    return terminal
+                if isinstance(self._submit_stop, NucClientError):
+                    return self.nuc.stop(seg_id, reason="episode_submit")
+                return self._submit_stop
+            if time.monotonic() >= deadline:
+                return self.nuc.stop(seg_id, reason="pc2_wait_timeout")
             target_t = t_start + step_idx * period_s
             wait_s = max(0.001, min(period_s, target_t - time.monotonic())) if step_idx > 0 else 0.001
             res = self.nuc.pop_segment_result(seg_id, timeout_s=wait_s)
@@ -606,11 +684,16 @@ class RealRobotBackend:
             sample_id = latest.get("sample_id")
             if is_custom:
                 assert self._custom_policy is not None
+                obs = {
+                    **latest,
+                    "elapsed_s": max(0.0, time.monotonic() - t_start),
+                    "step": step_idx - 1,
+                }
                 try:
-                    act = self._custom_policy.evaluate_action(latest, custom_goal)
+                    act = self._custom_policy.evaluate_action(obs, custom_goal)
                 except CustomControllerError as exc:
                     stop_res = self.nuc.stop(seg_id, reason=f"custom_error:{exc}")
-                    stop_res.setdefault("error", str(exc))
+                    stop_res["error"] = stop_res.get("error") or str(exc)
                     return stop_res
                 wire_act: dict[str, Any] = {"stop": bool(act.stop)}
                 if act.reason is not None:
@@ -642,26 +725,23 @@ class RealRobotBackend:
                 if act.gripper is not None:
                     wire_act["gripper"] = self._normalize_gripper_arg(act.gripper)
                 if act.gripper_left is not None:
-                    wire_act["gripper_left"] = self._normalize_gripper_arg(act.gripper_left)
+                    wire_act["gripper_left"] = self._normalize_gripper_arg(act.gripper_left, arm="left")
                 if act.gripper_right is not None:
-                    wire_act["gripper_right"] = self._normalize_gripper_arg(act.gripper_right)
-                try:
+                    wire_act["gripper_right"] = self._normalize_gripper_arg(act.gripper_right, arm="right")
+            try:
+                if is_custom:
                     upd = self.nuc.update(seg_id, wire_act, sample_id=sample_id)
-                except NucClientError:
-                    res2 = self.nuc.pop_segment_result(seg_id, timeout_s=0.5)
-                    if res2 is not None:
-                        return res2
-                    raise
-                if upd.get("stopped") and isinstance(upd.get("result"), dict):
-                    return upd["result"]
-            else:
-                try:
+                    if upd.get("stopped") and isinstance(upd.get("result"), dict):
+                        return upd["result"]
+                else:
                     self.nuc.renew(seg_id, sample_id=sample_id)
-                except NucClientError:
-                    res2 = self.nuc.pop_segment_result(seg_id, timeout_s=0.5)
-                    if res2 is not None:
-                        return res2
-                    raise
+            except NucClientError as exc:
+                terminal = self.nuc.pop_segment_result(seg_id, timeout_s=0)
+                if terminal is not None:
+                    return terminal
+                stopped = self.nuc.stop(seg_id, reason="stream_error")
+                stopped["error"] = stopped.get("error") or str(exc)
+                return stopped
             # Yield cleanly to asyncio loop without overshooting monotonic period
             rem = (t_start + step_idx * period_s) - time.monotonic()
             if rem > 0.002:
@@ -669,24 +749,28 @@ class RealRobotBackend:
             else:
                 await asyncio.sleep(0)
 
-        return self.nuc.stop(seg_id, reason="pc2_wait_timeout")
+    def request_stop(self, reason: str) -> None:
+        """Fence queued motion and share the active stop with execute and submit."""
+        self._submit_requested = True
+        if self._active_segment_id is not None and self._submit_stop is None:
+            try:
+                self._submit_stop = self.nuc.stop(self._active_segment_id, reason=reason)
+            except NucClientError as exc:
+                self._submit_stop = exc
 
     async def submit(self, *, reason: str | None = None, feedback: Sequence[str] | None = None) -> tuple[dict[str, Any], list[CameraFrame]]:
-        # Atomically reject queued/subsequent execute/set_controller calls & preempt in-flight motion immediately!
-        self._closing = True
-        self._cancel_evt.set()
-        active_seg = self._active_segment_id
-        if active_seg is not None:
-            stop_rep = self.nuc.stop(active_seg, reason="episode_submit")
-            if stop_rep.get("error"):
-                raise RuntimeError(f"failed to confirm stop before submit: {stop_rep['error']}")
+        self.request_stop("episode_submit")
+        stop_rep = self._submit_stop  # execute() retires it before releasing the lock.
+        if isinstance(stop_rep, NucClientError):
+            raise stop_rep
 
         async with self._lock:
             if self._submitted:
                 return {"status": "already_submitted", "segment": self._segment_count}, []
-            stop_rep = self.nuc.stop(self._segment_count, reason="episode_submit")
-            if stop_rep.get("error"):
-                raise RuntimeError(f"failed to confirm stop before submit: {stop_rep['error']}")
+            if stop_rep is None:
+                stop_rep = self.nuc.stop(self._segment_count, reason="episode_submit")
+            if stop_rep.get("error") or stop_rep.get("stopped") is False:
+                raise RuntimeError(f"failed to confirm stop before submit: {stop_rep.get('error') or 'stopped=false'}")
             if self._custom_policy is not None:
                 self._custom_policy.close()
                 self._custom_policy = None

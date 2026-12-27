@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import copy
 import math
+import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Sequence
+from typing import Any
 
 import numpy as np
 
@@ -140,7 +142,9 @@ class SegmentState:
     q_waypoints: list[np.ndarray] = field(default_factory=list)
     q_wp_index: int = 0
     last_gains: dict[str, np.ndarray] = field(default_factory=dict)
+    pending_hybrid_gains: dict[str, np.ndarray] = field(default_factory=dict)
     last_step_ns: int = 0
+    last_stream_ns: int | None = None
     steps_executed: int = 0
     force_peak_n: float | None = None
     force_valid_samples: int = 0
@@ -149,10 +153,10 @@ class SegmentState:
     clamped_fields: list[str] = field(default_factory=list)
     samples: list[dict[str, Any]] = field(default_factory=list)
     # Hybrid force / admittance internal state
-    start_ee_pos: np.ndarray | None = None
     admittance_s_m: float = 0.0
     contact_confirmed: bool = False
     contact_anchor_pos: np.ndarray | None = None
+    probe_anchor_pos: np.ndarray | None = None
     contact_start_ns: int | None = None
     contact_lost_since_ns: int | None = None
     # Contact-interlocked outer-loop position & orientation integral trim (free-air static-friction compensation)
@@ -164,11 +168,18 @@ class SegmentState:
     current_quat_target: np.ndarray | None = None
     current_q_target: np.ndarray | None = None
     current_wrench_ff: np.ndarray | None = None
-    last_sample_id: int = 0
-    normal_completion: bool = False
+    # Settled detection after final waypoint in osc / cartesian_impedance
+    settled_since_ns: int | None = None
+    settled_anchor_pos: np.ndarray | None = None
+    settled_anchor_rot: np.ndarray | None = None
     done: bool = False
     stop_trigger: str | None = None
     error: str | None = None
+
+    def expiry_reason(self, now_ns: int) -> str | None:
+        if now_ns < self.lease_deadline_ns:
+            return None
+        return "segment_timeout" if self.lease_deadline_ns == self.deadline_ns else "deadman_timeout"
 
 
 class RealControlEngine:
@@ -185,14 +196,14 @@ class RealControlEngine:
         device: Any,
         *,
         clock_ns: Callable[[], int] = time.monotonic_ns,
-        armed: bool = True,
+        armed: bool = False,
     ) -> None:
         self.device = device
         self._clock_ns = clock_ns
         self._caps = copy.deepcopy(device.get_capabilities())
         self._dof = int(self._caps["arm_dof"])
         self._limits = self._caps["limits"]
-        self._state_machine = "IDLE" if armed else "DISARMED"
+        self._state_machine = "DISARMED"
         self._fault_reason: str | None = None
         default_mode = str(self._caps.get("default_mode", "joint_traj"))
         self._config = ActiveControllerConfig(mode=default_mode)
@@ -203,6 +214,80 @@ class RealControlEngine:
         self._sample_id = 0
         self._sample_times: dict[int, int] = {}
         self._last_state: dict[str, Any] | None = None
+        # Non-blocking single-slot streaming gripper dispatcher so serial I/O never starves deadman!
+        self._grip_lock = threading.Lock()
+        self._grip_pending: dict[str, tuple[int, float]] = {}
+        self._grip_epoch = 0
+        self._grip_worker_active = False
+        self._grip_idle_evt = threading.Event()
+        self._grip_idle_evt.set()
+        self._grip_last_error: str | None = None
+        if armed:
+            self.arm()
+
+    def _cancel_streaming_gripper(self) -> None:
+        with self._grip_lock:
+            self._grip_epoch += 1
+            self._grip_pending.clear()
+
+    def _quiesce_streaming_gripper(self, timeout_s: float = 1.5) -> bool:
+        self._cancel_streaming_gripper()
+        return self._grip_idle_evt.wait(timeout=timeout_s)
+
+    def _pop_grip_error(self) -> str | None:
+        with self._grip_lock:
+            err = self._grip_last_error
+            self._grip_last_error = None
+            return err
+
+    def _dispatch_streaming_gripper(self, key: str, width_m: float) -> None:
+        with self._grip_lock:
+            self._grip_pending[key] = (self._grip_epoch, float(width_m))
+            if self._grip_worker_active:
+                return
+            self._grip_worker_active = True
+            self._grip_idle_evt.clear()
+
+        def _drain() -> None:
+            completed_cleanly = False
+            try:
+                while True:
+                    with self._grip_lock:
+                        if not self._grip_pending:
+                            self._grip_worker_active = False
+                            self._grip_idle_evt.set()
+                            completed_cleanly = True
+                            return
+                        cur_epoch = self._grip_epoch
+                        items = [(k, ep, w) for k, (ep, w) in self._grip_pending.items()]
+                        self._grip_pending.clear()
+                    for gkey, ep, w in items:
+                        if ep != cur_epoch:
+                            continue
+                        with self._grip_lock:
+                            if ep != self._grip_epoch:
+                                continue
+                        try:
+                            if gkey == "single":
+                                if hasattr(self.device, "set_gripper_async"):
+                                    self.device.set_gripper_async(w)
+                                else:
+                                    self.device.set_gripper(w)
+                            elif hasattr(self.device, "set_dual_gripper"):
+                                self.device.set_dual_gripper(gkey, w)
+                            else:
+                                self.device.set_gripper(w)
+                        except Exception as exc:
+                            with self._grip_lock:
+                                if self._grip_last_error is None:
+                                    self._grip_last_error = f"{type(exc).__name__}: {exc}"
+            finally:
+                if not completed_cleanly:
+                    with self._grip_lock:
+                        self._grip_worker_active = False
+                        self._grip_idle_evt.set()
+
+        threading.Thread(target=_drain, name="eta-nuc-gripper", daemon=True).start()
 
     @property
     def machine_state(self) -> str:
@@ -229,6 +314,11 @@ class RealControlEngine:
         if self._state_machine == "FAULT":
             raise EngineError(f"cannot arm while fault latched ({self._fault_reason}); call clear_fault first")
         if self._state_machine == "DISARMED":
+            if hasattr(self.device, "activate_gripper"):
+                try:
+                    self.device.activate_gripper()
+                except Exception as exc:
+                    raise EngineError(f"gripper activation failed: {exc}") from exc
             self._state_machine = "IDLE"
         return {"machine_state": self._state_machine, "armed": True}
 
@@ -270,6 +360,13 @@ class RealControlEngine:
         self._last_state = raw
         return raw
 
+    def _effective_deadman_ms(self, cfg: ActiveControllerConfig | None = None) -> float:
+        base = float(self._limits["safety"].get("deadman_ms", 200.0))
+        if cfg is not None and cfg.mode == "custom":
+            rate = max(5.0, float(cfg.rate_hz or 30.0))
+            return max(base, 2.5 * 1000.0 / rate)
+        return base
+
     def _check_sample_fresh(self, sample_id: int | None, now_ns: int) -> None:
         if sample_id is None:
             return
@@ -277,7 +374,9 @@ class RealControlEngine:
         if ts is None:
             raise EngineError(f"stale or unknown sample_id {sample_id}")
         age_ms = (now_ns - ts) / 1e6
-        max_age_ms = float(self._limits["safety"].get("max_sample_age_ms", 120.0))
+        base_age_ms = float(self._limits["safety"].get("max_sample_age_ms", 250.0))
+        active_cfg = self._active.config_snapshot if self._active is not None else None
+        max_age_ms = max(base_age_ms, 1.5 * self._effective_deadman_ms(active_cfg)) if (active_cfg and active_cfg.mode == "custom") else base_age_ms
         if age_ms > max_age_ms:
             raise EngineError(f"sample_id {sample_id} age {age_ms:.1f} ms exceeds {max_age_ms:.1f} ms")
 
@@ -294,12 +393,13 @@ class RealControlEngine:
         lo = np.asarray(bounds["min"], dtype=np.float64)
         hi = np.asarray(bounds["max"], dtype=np.float64)
         clipped = np.clip(val, lo, hi)
-        if not np.allclose(clipped, val, atol=1e-12):
+        if field_name not in clamped_out and not np.allclose(clipped, val, atol=1e-12):
             clamped_out.append(field_name)
         rate = bounds.get("rate_per_s")
         if prev is not None and dt_s is not None and rate is not None and dt_s > 0.0:
+            # Slew-limit upward stiffening only so contact-triggered softening drops stiffness immediately!
             max_step = float(rate) * float(dt_s)
-            slewed = np.clip(clipped, prev - max_step, prev + max_step)
+            slewed = np.minimum(clipped, prev + max_step)
             if not np.allclose(slewed, clipped, atol=1e-12):
                 if f"{field_name}_slew" not in clamped_out:
                     clamped_out.append(f"{field_name}_slew")
@@ -332,31 +432,25 @@ class RealControlEngine:
         if mode not in supported:
             raise EngineError(f"unsupported controller mode {mode!r}; supported={sorted(supported)}")
 
-        # Same mode (and same custom inner_mode) preserves omitted fields; switching modes/inner_mode resets cleanly.
-        target_inner: str | None = None
-        if mode == "custom":
-            base_inner = base.inner_mode if (base is not None and base.mode == "custom") else None
-            target_inner = str(params.get("inner_mode") or base_inner or "cartesian_impedance")
-            allowed_inner = set(self._caps.get("custom_inner_modes", ("cartesian_impedance", "osc", "joint_pd")))
-            if target_inner not in allowed_inner or target_inner == "custom":
-                raise EngineError(f"invalid custom inner_mode {target_inner!r}; allowed={sorted(allowed_inner)}")
-
-        preserve_base = (
-            base is not None
-            and base.mode == mode
-            and (mode != "custom" or base.inner_mode == target_inner)
-        )
-        cfg = copy.deepcopy(base) if preserve_base else ActiveControllerConfig(mode=mode)
+        # Same mode (and same custom inner_mode) preserves omitted fields; switching mode or inner_mode resets cleanly
+        # so high gains from cartesian_impedance (e.g. kp_pos=3000) never leak into osc (max 1500).
+        req_inner = str(params["inner_mode"]) if (mode == "custom" and params.get("inner_mode") is not None) else None
+        same_inner = (mode != "custom") or (req_inner is None) or (base is not None and base.inner_mode == req_inner)
+        cfg = copy.deepcopy(base) if (base is not None and base.mode == mode and same_inner) else ActiveControllerConfig(mode=mode)
         clamped: list[str] = []
 
         if mode == "custom":
-            cfg.inner_mode = target_inner
+            inner = req_inner or cfg.inner_mode or "cartesian_impedance"
+            allowed_inner = set(self._caps.get("custom_inner_modes", ("cartesian_impedance", "osc", "joint_pd")))
+            if inner not in allowed_inner or inner == "custom":
+                raise EngineError(f"invalid custom inner_mode {inner!r}; allowed={sorted(allowed_inner)}")
+            cfg.inner_mode = inner
             if "rate_hz" in params and params["rate_hz"] is not None:
                 rate = float(params["rate_hz"])
                 if not math.isfinite(rate) or not (5.0 <= rate <= 100.0):
                     raise EngineError(f"custom rate_hz must be in [5, 100], got {rate}")
                 cfg.rate_hz = rate
-            gain_mode = target_inner
+            gain_mode = inner
         else:
             gain_mode = mode
 
@@ -399,7 +493,7 @@ class RealControlEngine:
                 cfg.k_null = kn
             # Default gains when not provided
             if cfg.kp_pos is None:
-                cfg.kp_pos = [450.0, 450.0, 450.0] if gain_mode == "osc" else [2200.0, 2200.0, 2200.0]
+                cfg.kp_pos = [500.0, 500.0, 500.0] if gain_mode == "osc" else [2200.0, 2200.0, 2200.0]
             if cfg.kp_ori is None:
                 cfg.kp_ori = [300.0, 300.0, 300.0] if gain_mode == "osc" else [160.0, 160.0, 80.0]
 
@@ -428,8 +522,8 @@ class RealControlEngine:
             if "force_target_n" in params and params["force_target_n"] is not None:
                 ft = float(params["force_target_n"])
                 flim = lim["force_target_n"]
-                if not math.isfinite(ft) or ft <= 0.0:
-                    raise EngineError("force_target_n must be positive finite")
+                if not math.isfinite(ft) or ft < 0.0:
+                    raise EngineError("force_target_n must be nonnegative and finite")
                 if strict_bounds and (ft < flim["min"] or ft > flim["max"]):
                     raise EngineError(f"force_target_n {ft} outside [{flim['min']}, {flim['max']}]")
                 ft_c = float(np.clip(ft, flim["min"], flim["max"]))
@@ -438,27 +532,21 @@ class RealControlEngine:
                 cfg.force_target_n = ft_c
             elif cfg.force_target_n is None:
                 cfg.force_target_n = 5.0
-            if "admittance_damping_ns_m" in params and params["admittance_damping_ns_m"] is not None:
-                ad = float(params["admittance_damping_ns_m"])
-                alim = lim["admittance_damping_ns_m"]
-                cfg.admittance_damping_ns_m = float(np.clip(ad, alim["min"], alim["max"]))
-            if "admittance_stiffness_n_m" in params and params["admittance_stiffness_n_m"] is not None:
-                ak = float(params["admittance_stiffness_n_m"])
-                alim = lim["admittance_stiffness_n_m"]
-                cfg.admittance_stiffness_n_m = float(np.clip(ak, alim["min"], alim["max"]))
+            for key in ("admittance_damping_ns_m", "admittance_stiffness_n_m"):
+                if params.get(key) is not None:
+                    value = float(params[key])
+                    clipped = float(np.clip(value, lim[key]["min"], lim[key]["max"]))
+                    if clipped != value:
+                        clamped.append(key)
+                    setattr(cfg, key, clipped)
 
-        if gain_mode == "joint_traj":
+        if gain_mode == "joint_traj" and "relative_dynamics_factor" in params and params["relative_dynamics_factor"] is not None:
+            rdf = float(params["relative_dynamics_factor"])
             lo, hi = self._limits["joint_traj"]["relative_dynamics_factor"]
-            if "relative_dynamics_factor" in params and params["relative_dynamics_factor"] is not None:
-                rdf = float(params["relative_dynamics_factor"])
-                if not math.isfinite(rdf):
-                    raise EngineError("relative_dynamics_factor must be finite")
-                rdf_c = float(np.clip(rdf, lo, hi))
-                if rdf_c != rdf:
-                    clamped.append("relative_dynamics_factor")
-                cfg.relative_dynamics_factor = rdf_c
-            else:
-                cfg.relative_dynamics_factor = float(np.clip(cfg.relative_dynamics_factor, lo, hi))
+            rdf_c = float(np.clip(rdf, lo, hi))
+            if rdf_c != rdf:
+                clamped.append("relative_dynamics_factor")
+            cfg.relative_dynamics_factor = rdf_c
 
         return cfg, clamped
 
@@ -478,12 +566,69 @@ class RealControlEngine:
     def start_segment(self, segment_id: int, body: dict[str, Any]) -> dict[str, Any]:
         if self._state_machine != "IDLE":
             raise EngineError(f"cannot start segment in state {self._state_machine} (fault={self._fault_reason})")
+        if not self._grip_idle_evt.is_set() and not self._quiesce_streaming_gripper(timeout_s=1.0):
+            raise EngineError("previous streaming gripper command is still in flight; retry once gripper settles")
         now_ns = int(self._clock_ns())
         self._check_sample_fresh(body.get("sample_id"), now_ns)
 
         # Optional per-call override (auto-rolled back on segment exit because self._config is untouched).
         overrides = dict(body.get("overrides") or {})
-        if overrides:
+        goal = dict(body.get("goal") or {})
+        dual_goal_peek = goal.get("dual_arm") if isinstance(goal.get("dual_arm"), dict) else None
+        has_q_goal = any(goal.get(k) is not None for k in ("q_target", "q_waypoints")) or (
+            dual_goal_peek is not None
+            and any(dual_goal_peek.get(k) is not None for k in ("left_q_target", "right_q_target", "left_q_waypoints", "right_q_waypoints"))
+        )
+        has_ee_goal = goal.get("ee_poses") is not None
+        has_custom_goal = goal.get("custom_goal") is not None
+        cart_ov_keys = ("kp_pos", "kp_ori", "damping", "wrench_ff", "use_local_frame")
+        joint_ov_keys = ("kp_joint", "kd_joint")
+        has_cart_ov = any(overrides.get(k) is not None for k in cart_ov_keys)
+        has_joint_ov = any(overrides.get(k) is not None for k in joint_ov_keys)
+        if has_cart_ov and has_joint_ov:
+            raise EngineError("cannot combine Cartesian overrides (kp_pos/kp_ori/damping/wrench_ff) with joint overrides (kp_joint/kd_joint)")
+        supported_modes = set(self._caps.get("modes", ()))
+        promoted_mode: str | None = None
+        if self._config.mode == "custom" and (has_ee_goal or has_q_goal) and not has_custom_goal:
+            # Allow interleaving built-in moves while keeping persistent custom policy alive!
+            if has_cart_ov:
+                if has_q_goal and not has_ee_goal:
+                    raise EngineError("Cartesian per-call overrides cannot be used with joint targets q_target/q_waypoints")
+                promoted_mode = "cartesian_impedance" if "cartesian_impedance" in supported_modes else (self._config.inner_mode or "osc")
+            elif has_joint_ov:
+                promoted_mode = "ik_pd" if (has_ee_goal and not has_q_goal) else "joint_pd"
+            elif has_q_goal:
+                promoted_mode = "joint_traj" if "joint_traj" in supported_modes else "joint_pd"
+            else:
+                inner = self._config.inner_mode or "cartesian_impedance"
+                promoted_mode = inner if inner in ("osc", "cartesian_impedance", "ik_pd", "joint_pd") else "joint_traj"
+            if promoted_mode not in supported_modes:
+                raise EngineError(f"{promoted_mode} not supported for built-in segment")
+        elif self._config.mode != "custom":
+            if has_cart_ov:
+                if has_q_goal and not has_ee_goal:
+                    raise EngineError("Cartesian per-call overrides cannot be used with joint targets q_target/q_waypoints")
+                if self._config.mode in ("joint_traj", "joint_pd", "ik_pd"):
+                    if not has_ee_goal:
+                        raise EngineError("Cartesian per-call overrides require ee_poses")
+                    if "cartesian_impedance" not in supported_modes:
+                        raise EngineError("cartesian_impedance not supported for per-call Cartesian overrides")
+                    promoted_mode = "cartesian_impedance"
+            elif has_joint_ov:
+                desired_jmode = "ik_pd" if (has_ee_goal and not has_q_goal) else "joint_pd"
+                if self._config.mode != desired_jmode:
+                    if desired_jmode not in supported_modes:
+                        raise EngineError(f"{desired_jmode} not supported for per-call joint overrides")
+                    promoted_mode = desired_jmode
+            elif has_q_goal and self._config.mode in ("osc", "cartesian_impedance", "hybrid_force"):
+                promoted_mode = "joint_traj"
+        if promoted_mode is not None:
+            seg_cfg, clamped = self._build_validated_config(
+                {"mode": promoted_mode, **overrides},
+                base=None,
+                strict_bounds=False,
+            )
+        elif overrides:
             seg_cfg, clamped = self._build_validated_config(
                 {"mode": self._config.mode, **overrides},
                 base=self._config,
@@ -492,13 +637,13 @@ class RealControlEngine:
         else:
             seg_cfg, clamped = copy.deepcopy(self._config), []
 
+        self._pop_grip_error()
         state0 = self.sample_state()
         if state0.get("in_reflex"):
             self._latch_fault("robot_in_reflex_before_start")
             raise EngineError("robot is in reflex state; explicit clear_fault required")
 
         # Pure gripper-only action (zero arm motion)
-        goal = dict(body.get("goal") or {})
         dual_goal = goal.get("dual_arm") if isinstance(goal.get("dual_arm"), dict) else None
         if dual_goal is not None:
             # Normalize dual_arm q targets into full joint vector (preserving current q on omitted arm)
@@ -523,6 +668,8 @@ class RealControlEngine:
             goal.get(k) is not None for k in ("ee_poses", "q_target", "q_waypoints", "custom_goal")
         )
         if not has_arm_goal and (goal.get("gripper") is not None or (dual_goal is not None and (dual_goal.get("gripper_left") is not None or dual_goal.get("gripper_right") is not None))):
+            if not self._quiesce_streaming_gripper():
+                raise EngineError("previous streaming gripper command is still in flight; retry once gripper settles")
             g_res: Any = None
             if goal.get("gripper") is not None:
                 g_res = self.device.set_gripper(float(goal["gripper"]))
@@ -552,10 +699,6 @@ class RealControlEngine:
 
         eff_mode = seg_cfg.inner_mode if seg_cfg.mode == "custom" else seg_cfg.mode
         assert eff_mode is not None
-        # Seamless fallback: if caller sends joint waypoints while default mode is cartesian, run joint_traj/joint_pd cleanly.
-        if seg_cfg.mode != "custom" and (goal.get("q_target") is not None or goal.get("q_waypoints") is not None):
-            if eff_mode in ("osc", "cartesian_impedance", "hybrid_force"):
-                eff_mode = "joint_traj"
 
         lim_mode = self._limits.get(eff_mode, self._limits["joint_traj"])
         seg_max_s = float(lim_mode.get("segment_max_s", 30.0))
@@ -581,69 +724,56 @@ class RealControlEngine:
         # Validate goals BEFORE calling device.start_* (zero partial moves on bad input!).
         pose_wps: list[tuple[np.ndarray, np.ndarray, float]] = []
         q_wps: list[np.ndarray] = []
-        cur_pos = np.asarray(state0["ee_pos_m"], dtype=np.float64)
-        cur_quat = _normalize_quat_wxyz(state0["ee_quat_wxyz"])
+        cur_pos = np.asarray(state0["ee_pos_m"], dtype=np.float64) if state0.get("ee_pos_m") is not None else np.zeros(3, dtype=np.float64)
+        cur_quat = _normalize_quat_wxyz(state0["ee_quat_wxyz"]) if state0.get("ee_quat_wxyz") is not None else np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
         cur_q = np.asarray(state0["q"], dtype=np.float64)
 
         if goal.get("ee_poses") is not None:
             raw_poses = goal["ee_poses"]
-            if not isinstance(raw_poses, list) or not (1 <= len(raw_poses) <= 64):
-                raise EngineError("ee_poses must be a list of 1..64 pose targets")
-            v_max = float(self._limits["safety"].get("max_linear_vel_mps", 0.30))
-            w_max = float(self._limits["safety"].get("max_angular_vel_rad_s", 1.20))
-            prev_p = cur_pos.copy()
-            prev_q = cur_quat.copy()
+            if not isinstance(raw_poses, list) or not (1 <= len(raw_poses) <= 256):
+                raise EngineError("ee_poses must be a list of 1..256 pose targets")
+            safety_lim = self._limits.get("safety", {})
+            v_lim = float(safety_lim.get("max_linear_vel_mps", lim_mode.get("max_vel_mps", 1.20)))
+            w_lim = float(safety_lim.get("max_angular_vel_rad_s", lim_mode.get("max_ori_vel_rps", 2.50)))
+            prev_p, prev_q = cur_pos, cur_quat
             for idx, item in enumerate(raw_poses):
                 p = _is_finite_vec(item["pos"], 3, f"ee_poses[{idx}].pos")
                 self._validate_workspace_pos(p, f"ee_poses[{idx}].pos")
                 q_wxyz = _normalize_quat_wxyz(item["quat_wxyz"], f"ee_poses[{idx}].quat_wxyz") if item.get("quat_wxyz") is not None else cur_quat.copy()
-                # Keep nominal waypoint trajectory duration strictly shorter than hard segment deadline
-                # while enforcing declared linear/angular velocity ceilings.
-                seg_d = float(item["duration_s"]) if item.get("duration_s") is not None else max(0.05, (0.75 * duration_s) / len(raw_poses))
                 dist_m = float(np.linalg.norm(p - prev_p))
                 ang_rad = float(np.linalg.norm(orientation_error_world(quat_wxyz_to_rot(prev_q), quat_wxyz_to_rot(q_wxyz))))
-                min_d = max(0.05, dist_m / max(v_max, 1e-3), ang_rad / max(w_max, 1e-3))
-                if seg_d < min_d:
+                if item.get("duration_s") is not None:
+                    seg_d = float(item["duration_s"])
+                elif req_dur is None:
+                    # Size default cruise duration from actual displacement so short 1 cm moves don't crawl for 7.5 s!
+                    seg_d = min((0.75 * duration_s) / len(raw_poses), max(0.20, dist_m / 0.25, ang_rad / 1.0))
+                else:
+                    seg_d = max(0.05, (0.75 * duration_s) / len(raw_poses))
+                min_d = max(0.05, dist_m / max(v_lim, 1e-3), ang_rad / max(w_lim, 1e-3))
+                if eff_mode in ("osc", "cartesian_impedance", "hybrid_force") and seg_d < min_d:
                     seg_d = min_d
-                    if "velocity_clamped" not in clamped:
-                        clamped.append("velocity_clamped")
-                pose_wps.append((p, q_wxyz, seg_d))
+                    if "waypoint_vel" not in clamped:
+                        clamped.append("waypoint_vel")
+                pose_wps.append((p, q_wxyz, max(0.05, seg_d)))
                 prev_p, prev_q = p, q_wxyz
-            total_wp_dur = sum(d for _, _, d in pose_wps)
-            if total_wp_dur > duration_s:
-                duration_s = min(seg_max_s, max(duration_s, total_wp_dur / 0.85))
+            if req_dur is None and pose_wps:
+                total_wp_d = sum(d for _, _, d in pose_wps)
+                if total_wp_d + 1.5 > duration_s:
+                    duration_s = min(seg_max_s, total_wp_d + 1.5)
         if goal.get("q_target") is not None:
             qt = _is_finite_vec(goal["q_target"], self._dof, "q_target")
             self._validate_joint_pos(qt, "q_target")
             q_wps = [qt]
         elif goal.get("q_waypoints") is not None:
             raw_qs = goal["q_waypoints"]
-            if not isinstance(raw_qs, list) or not (1 <= len(raw_qs) <= 64):
-                raise EngineError("q_waypoints must be a list of 1..64 joint vectors")
+            if not isinstance(raw_qs, list) or not (1 <= len(raw_qs) <= 256):
+                raise EngineError("q_waypoints must be a list of 1..256 joint vectors")
             for idx, q_item in enumerate(raw_qs):
                 qv = _is_finite_vec(q_item, self._dof, f"q_waypoints[{idx}]")
                 self._validate_joint_pos(qv, f"q_waypoints[{idx}]")
                 q_wps.append(qv)
 
-        # Validate FK workspace envelope on joint targets when device exposes kinematics.
-        if q_wps and hasattr(self.device, "solve_fk_and_jacobian"):
-            for idx, qv in enumerate(q_wps):
-                p_fk, _, _ = self.device.solve_fk_and_jacobian(qv)
-                self._validate_workspace_pos(p_fk, f"q_waypoints[{idx}].fk_pos")
-
-        if seg_cfg.mode != "custom":
-            if eff_mode in ("osc", "cartesian_impedance") and not pose_wps and seg_cfg.wrench_ff is None:
-                raise EngineError(f"{eff_mode} requires ee_poses (or wrench_ff)")
-            if eff_mode in ("joint_pd", "ik_pd") and not q_wps and not pose_wps:
-                raise EngineError(f"{eff_mode} requires q_target, q_waypoints, or ee_poses")
-
-        if eff_mode == "ik_pd" and pose_wps and not q_wps:
-            q_seed = cur_q.copy()
-            for p_t, q_t, _ in pose_wps:
-                q_sol = self._solve_ik(p_t, quat_wxyz_to_rot(q_t), q_seed, seg_cfg)
-                q_wps.append(q_sol)
-                q_seed = q_sol
-        elif eff_mode == "joint_traj" and pose_wps and not q_wps:
+        if eff_mode in ("ik_pd", "joint_pd", "joint_traj") and pose_wps and not q_wps:
             q_seed = cur_q.copy()
             for p_t, q_t, _ in pose_wps:
                 q_sol = self._solve_ik(p_t, quat_wxyz_to_rot(q_t), q_seed, seg_cfg)
@@ -688,7 +818,7 @@ class RealControlEngine:
             raise EngineError(f"unsupported effective mode {eff_mode!r}")
 
         start_ns = int(self._clock_ns())
-        deadman_ns = int(float(self._limits["safety"].get("deadman_ms", 200.0)) * 1e6)
+        deadman_ns = int(self._effective_deadman_ms(seg_cfg) * 1e6)
         deadline_ns = start_ns + int(duration_s * 1e9)
         lease_ns = min(deadline_ns, start_ns + deadman_ns)
 
@@ -709,6 +839,7 @@ class RealControlEngine:
             mode=seg_cfg.mode,
             effective_mode=eff_mode,
             config_snapshot=seg_cfg,
+            clamped_fields=list(clamped),
             start_ns=start_ns,
             deadline_ns=deadline_ns,
             lease_deadline_ns=lease_ns,
@@ -718,12 +849,11 @@ class RealControlEngine:
             q_waypoints=q_wps,
             last_gains=last_gains,
             last_step_ns=start_ns,
-            start_ee_pos=cur_pos.copy(),
-            current_pos_target=pose_wps[0][0].copy() if pose_wps else cur_pos.copy(),
+            probe_anchor_pos=cur_pos.copy(),
+            current_pos_target=cur_pos.copy() if eff_mode == "hybrid_force" else (pose_wps[0][0].copy() if pose_wps else cur_pos.copy()),
             current_quat_target=pose_wps[0][1].copy() if pose_wps else cur_quat.copy(),
             current_q_target=q_wps[0].copy() if q_wps else cur_q.copy(),
             current_wrench_ff=np.asarray(seg_cfg.wrench_ff, dtype=np.float64) if seg_cfg.wrench_ff is not None else None,
-            last_sample_id=int(body["sample_id"]) if body.get("sample_id") is not None else 0,
         )
         self._state_machine = "RUNNING"
         return {
@@ -740,52 +870,64 @@ class RealControlEngine:
         target_R: np.ndarray,
         q_init: np.ndarray,
         cfg: ActiveControllerConfig,
+        *,
+        allow_best_effort: bool = False,
     ) -> np.ndarray:
         if not hasattr(self.device, "solve_fk_and_jacobian"):
             raise EngineError("device does not expose solve_fk_and_jacobian for IK")
         jlim = np.asarray(self._caps["joint_limits_rad"], dtype=np.float64)
         j_lo, j_hi = jlim[:, 0] + 0.02, jlim[:, 1] - 0.02
-        q = np.clip(q_init.copy(), j_lo, j_hi)
         q_null = np.asarray(cfg.q_null, dtype=np.float64) if cfg.q_null is not None else None
-        for _ in range(80):
-            p, R, J = self.device.solve_fk_and_jacobian(q)
-            ep = target_pos - p
-            er = orientation_error_world(R, target_R)
-            if float(np.linalg.norm(ep)) < 5e-4 and float(np.linalg.norm(er)) < 3e-3:
+        seeds = [np.clip(q_init.copy(), j_lo, j_hi)]
+        q_home = self._caps.get("q_home_rad")
+        if q_home is not None and len(q_home) == self._dof:
+            seeds.append(np.clip(np.asarray(q_home, dtype=np.float64), j_lo, j_hi))
+        best_q = seeds[0]
+        best_err = (1e9, 1e9)
+        for seed in seeds:
+            q = seed.copy()
+            for _ in range(120):
+                p, R, J = self.device.solve_fk_and_jacobian(q)
+                ep = target_pos - p
+                er = orientation_error_world(R, target_R)
+                pe = float(np.linalg.norm(ep))
+                oe = float(np.linalg.norm(er))
+                if pe < 5e-4 and oe < 3e-3:
+                    return q
+                q = nullspace_ik_step(
+                    q, p, R, target_pos, target_R, J,
+                    q_null=q_null,
+                    k_null=float(cfg.k_null) if q_null is not None else 0.0,
+                    j_low=j_lo,
+                    j_high=j_hi,
+                    orientation_error=er,
+                )
+            p, R, _ = self.device.solve_fk_and_jacobian(q)
+            pe = float(np.linalg.norm(target_pos - p))
+            oe = float(np.linalg.norm(orientation_error_world(R, target_R)))
+            if (pe, oe) < best_err:
+                best_err = (pe, oe)
+                best_q = q
+            if pe <= 5e-3 and oe <= 2e-2:
                 return q
-            q = nullspace_ik_step(
-                q, p, R, target_pos, target_R, J,
-                q_null=q_null,
-                k_null=float(cfg.k_null) if q_null is not None else 0.0,
-                j_low=j_lo,
-                j_high=j_hi,
-                orientation_error=er,
-            )
-        p, R, _ = self.device.solve_fk_and_jacobian(q)
-        pos_err = float(np.linalg.norm(target_pos - p))
-        ori_err = float(np.linalg.norm(orientation_error_world(R, target_R)))
-        if pos_err > 5e-3 or ori_err > 2e-2:
-            raise EngineError(f"IK did not converge (pos_err={pos_err:.4f}m, ori_err={ori_err:.4f}rad)")
-        return q
+        pos_err, ori_err = best_err
+        if allow_best_effort and pos_err <= 0.03 and ori_err <= 0.15:
+            return best_q
+        raise EngineError(f"IK did not converge (pos_err={pos_err:.4f}m, ori_err={ori_err:.4f}rad)")
 
     def renew_lease(self, segment_id: int, *, sample_id: int | None = None) -> dict[str, Any]:
         seg = self._active
         if seg is None or seg.segment_id != int(segment_id) or seg.done:
             raise EngineError(f"no active segment {segment_id} to renew")
         if seg.mode == "custom":
-            raise EngineError("custom mode segments must renew lease via update_streaming, not renew_lease")
+            raise EngineError("custom segments require live streaming policy updates, not plain renew")
         now_ns = int(self._clock_ns())
-        if now_ns >= seg.lease_deadline_ns:
-            reason = "segment_timeout" if now_ns >= seg.deadline_ns else "deadman_timeout"
-            res = self.stop_segment(reason=reason)
+        exp_reason = seg.expiry_reason(now_ns)
+        if exp_reason is not None:
+            res = self.stop_segment(reason=exp_reason)
             self._pending_results.append(res)
-            raise EngineError(f"{reason} expired before renew")
+            raise EngineError(f"{exp_reason} expired before renew")
         self._check_sample_fresh(sample_id, now_ns)
-        if sample_id is not None:
-            sid = int(sample_id)
-            if sid < seg.last_sample_id:
-                raise EngineError(f"non-monotonic sample_id {sid} < {seg.last_sample_id}")
-            seg.last_sample_id = sid
         anchor_ns = self._sample_times[int(sample_id)] if sample_id is not None else now_ns
         deadman_ns = int(float(self._limits["safety"].get("deadman_ms", 200.0)) * 1e6)
         seg.lease_deadline_ns = max(seg.lease_deadline_ns, min(seg.deadline_ns, anchor_ns + deadman_ns))
@@ -797,82 +939,97 @@ class RealControlEngine:
         if seg is None or seg.segment_id != int(segment_id) or seg.done:
             raise EngineError(f"no active segment {segment_id}")
         now_ns = int(self._clock_ns())
-        if now_ns >= seg.lease_deadline_ns:
-            reason = "segment_timeout" if now_ns >= seg.deadline_ns else "deadman_timeout"
-            res = self.stop_segment(reason=reason)
+        exp_reason = seg.expiry_reason(now_ns)
+        if exp_reason is not None:
+            res = self.stop_segment(reason=exp_reason)
             self._pending_results.append(res)
-            raise EngineError(f"{reason} expired before update")
-        sample_id = body.get("sample_id")
-        self._check_sample_fresh(sample_id, now_ns)
-        if sample_id is not None:
-            sid = int(sample_id)
-            if sid < seg.last_sample_id:
-                raise EngineError(f"non-monotonic sample_id {sid} < {seg.last_sample_id}")
-            seg.last_sample_id = sid
+            raise EngineError(f"{exp_reason} expired before update")
+        self._check_sample_fresh(body.get("sample_id"), now_ns)
 
         action = dict(body.get("action") or {})
-        if not action:
-            raise EngineError("update_streaming requires a non-empty action payload")
         if action.get("stop"):
-            seg.normal_completion = True
-            res = self.stop_segment(reason=str(action.get("reason") or "custom_stop"))
+            stop_g = {
+                k: float(action[k])
+                for k in ("gripper", "gripper_left", "gripper_right")
+                if action.get(k) is not None
+            }
+            res = self.stop_segment(
+                reason=str(action.get("reason") or "custom_stop"),
+                clean_custom_stop=True,
+                stop_action_gripper=stop_g or None,
+            )
             return {"stopped": True, "result": res}
 
-        dt_s = max(1e-4, min(0.05, (now_ns - seg.last_step_ns) / 1e9))
+        prev_stream_ns = seg.last_stream_ns if seg.last_stream_ns is not None else seg.start_ns
+        dt_s = max(1e-3, min(0.25, (now_ns - prev_stream_ns) / 1e9))
         eff = seg.effective_mode
         lim = self._limits.get(eff, {})
         gains_in = action.get("gains") if isinstance(action.get("gains"), dict) else {}
-        has_effect = False
 
         # Merge & slew-limit gains
         kp_pos = kp_ori = damping = kp_joint = kd_joint = None
         if eff in ("osc", "cartesian_impedance", "hybrid_force"):
+            bad_joint = [k for k in ("q_target", "q_left", "q_right") if action.get(k) is not None]
+            if bad_joint:
+                raise EngineError(f"custom action keys {bad_joint} are invalid for Cartesian inner_mode={eff!r}; return pos/quat_wxyz")
             if gains_in.get("kp_pos") is not None:
                 v = _is_finite_vec(gains_in["kp_pos"], 3, "gains.kp_pos")
                 kp_pos = self._clamp_vec_bounds(v, lim["kp_pos"], "kp_pos", seg.clamped_fields, prev=seg.last_gains.get("kp_pos"), dt_s=dt_s)
                 seg.last_gains["kp_pos"] = kp_pos
-                has_effect = True
             if gains_in.get("kp_ori") is not None:
                 v = _is_finite_vec(gains_in["kp_ori"], 3, "gains.kp_ori")
                 kp_ori = self._clamp_vec_bounds(v, lim["kp_ori"], "kp_ori", seg.clamped_fields, prev=seg.last_gains.get("kp_ori"), dt_s=dt_s)
                 seg.last_gains["kp_ori"] = kp_ori
-                has_effect = True
             if gains_in.get("damping") is not None:
                 v = _is_finite_vec(gains_in["damping"], 6, "gains.damping")
                 damping = self._clamp_vec_bounds(v, lim["damping"], "damping", seg.clamped_fields, prev=seg.last_gains.get("damping"), dt_s=dt_s)
                 seg.last_gains["damping"] = damping
-                has_effect = True
             if action.get("wrench_ff") is not None:
-                if eff == "hybrid_force":
-                    raise EngineError("wrench_ff cannot override hybrid_force outer loop; use force_target_n")
                 w = _is_finite_vec(action["wrench_ff"], 6, "wrench_ff")
                 seg.current_wrench_ff = self._clamp_vec_bounds(w, lim["wrench_ff"], "wrench_ff", seg.clamped_fields)
-                has_effect = True
             if action.get("force_target_n") is not None and eff == "hybrid_force":
                 ft = float(action["force_target_n"])
-                if not math.isfinite(ft) or ft <= 0.0:
-                    raise EngineError("force_target_n must be positive finite")
                 flim = lim["force_target_n"]
                 seg.config_snapshot.force_target_n = float(np.clip(ft, flim["min"], flim["max"]))
-                has_effect = True
+                if ft != seg.config_snapshot.force_target_n and "force_target_n" not in seg.clamped_fields:
+                    seg.clamped_fields.append("force_target_n")
+            safety_lim = self._limits.get("safety", {})
             if action.get("pos") is not None:
                 pos = _is_finite_vec(action["pos"], 3, "pos")
                 self._validate_workspace_pos(pos, "custom.pos")
-                v_max = float(self._limits["safety"].get("max_linear_vel_mps", 0.30))
+                v_lim = float(safety_lim.get("max_linear_vel_mps", lim.get("max_vel_mps", 1.20)))
+                jump_pos = float(safety_lim.get("max_streaming_pos_jump_m", 0.15))
                 if seg.current_pos_target is not None:
                     delta = pos - seg.current_pos_target
                     dist = float(np.linalg.norm(delta))
-                    max_step = v_max * max(dt_s, 0.02)
-                    if dist > max_step and dist > 1e-12:
+                    max_step = max(jump_pos, v_lim * dt_s)
+                    if dist > max_step and dist > 1e-9:
                         pos = seg.current_pos_target + delta * (max_step / dist)
-                        if "pos_slew" not in seg.clamped_fields:
-                            seg.clamped_fields.append("pos_slew")
+                        if "pos_vel" not in seg.clamped_fields:
+                            seg.clamped_fields.append("pos_vel")
                 seg.current_pos_target = pos
-                has_effect = True
             if action.get("quat_wxyz") is not None:
-                seg.current_quat_target = _normalize_quat_wxyz(action["quat_wxyz"], "custom.quat_wxyz")
-                has_effect = True
-            if eff != "hybrid_force":
+                q_des = _normalize_quat_wxyz(action["quat_wxyz"], "custom.quat_wxyz")
+                w_lim = float(safety_lim.get("max_angular_vel_rad_s", lim.get("max_ori_vel_rps", 2.50)))
+                jump_ori = float(safety_lim.get("max_streaming_ori_jump_rad", 0.60))
+                if seg.current_quat_target is not None:
+                    ang = float(np.linalg.norm(orientation_error_world(quat_wxyz_to_rot(seg.current_quat_target), quat_wxyz_to_rot(q_des))))
+                    max_ang = max(jump_ori, w_lim * dt_s)
+                    if ang > max_ang and ang > 1e-9:
+                        q_des = _slerp_quat_wxyz(seg.current_quat_target, q_des, max_ang / ang)
+                        if "ori_vel" not in seg.clamped_fields:
+                            seg.clamped_fields.append("ori_vel")
+                seg.current_quat_target = q_des
+            if eff == "hybrid_force":
+                # Route all custom hybrid_force references exclusively through _step_hybrid_force()
+                # so the probe anchor, normal admittance, and force feedforward are never bypassed!
+                if kp_pos is not None:
+                    seg.pending_hybrid_gains["kp_pos"] = kp_pos
+                if kp_ori is not None:
+                    seg.pending_hybrid_gains["kp_ori"] = kp_ori
+                if damping is not None:
+                    seg.pending_hybrid_gains["damping"] = damping
+            else:
                 self.device.update_cartesian_target(
                     seg.current_pos_target,
                     seg.current_quat_target,
@@ -881,30 +1038,21 @@ class RealControlEngine:
                     kp_ori=kp_ori,
                     damping=damping,
                 )
-            elif kp_pos is not None or kp_ori is not None or damping is not None:
-                # Forward gain updates cleanly; _step_hybrid_force owns pose + force feedforward.
-                if kp_pos is not None:
-                    seg.config_snapshot.kp_pos = kp_pos.tolist()
-                if kp_ori is not None:
-                    seg.config_snapshot.kp_ori = kp_ori.tolist()
-                if damping is not None:
-                    seg.config_snapshot.damping = damping.tolist()
         elif eff in ("joint_pd", "ik_pd"):
+            if eff == "joint_pd" and (action.get("pos") is not None or action.get("quat_wxyz") is not None):
+                raise EngineError("custom action keys pos/quat_wxyz are invalid for inner_mode='joint_pd'; return q_target or q_left/q_right")
             if gains_in.get("kp_joint") is not None:
                 v = _is_finite_vec(gains_in["kp_joint"], self._dof, "gains.kp_joint")
                 kp_joint = self._clamp_vec_bounds(v, lim["kp_joint"], "kp_joint", seg.clamped_fields, prev=seg.last_gains.get("kp_joint"), dt_s=dt_s)
                 seg.last_gains["kp_joint"] = kp_joint
-                has_effect = True
             if gains_in.get("kd_joint") is not None:
                 v = _is_finite_vec(gains_in["kd_joint"], self._dof, "gains.kd_joint")
                 kd_joint = self._clamp_vec_bounds(v, lim["kd_joint"], "kd_joint", seg.clamped_fields, prev=seg.last_gains.get("kd_joint"), dt_s=dt_s)
                 seg.last_gains["kd_joint"] = kd_joint
-                has_effect = True
             if action.get("q_target") is not None:
                 qt = _is_finite_vec(action["q_target"], self._dof, "q_target")
                 self._validate_joint_pos(qt, "custom.q_target")
                 seg.current_q_target = qt
-                has_effect = True
             elif action.get("q_left") is not None or action.get("q_right") is not None:
                 side_dof = self._dof // 2
                 cur_q = np.asarray(self._last_state["q"], dtype=np.float64) if self._last_state else seg.current_q_target
@@ -913,14 +1061,12 @@ class RealControlEngine:
                 qt = np.concatenate([ql, qr])
                 self._validate_joint_pos(qt, "custom.q_dual")
                 seg.current_q_target = qt
-                has_effect = True
             elif action.get("pos") is not None and eff == "ik_pd":
                 pos = _is_finite_vec(action["pos"], 3, "pos")
                 self._validate_workspace_pos(pos, "custom.pos")
                 quat = _normalize_quat_wxyz(action["quat_wxyz"]) if action.get("quat_wxyz") is not None else seg.current_quat_target
                 q_seed = np.asarray(self._last_state["q"], dtype=np.float64) if self._last_state else seg.current_q_target
-                seg.current_q_target = self._solve_ik(pos, quat_wxyz_to_rot(quat), q_seed, seg.config_snapshot)
-                has_effect = True
+                seg.current_q_target = self._solve_ik(pos, quat_wxyz_to_rot(quat), q_seed, seg.config_snapshot, allow_best_effort=True)
             self.device.update_joint_target(
                 seg.current_q_target,
                 kp_joint=kp_joint,
@@ -929,21 +1075,19 @@ class RealControlEngine:
         else:
             raise EngineError(f"streaming update unsupported for effective mode {eff!r}")
 
-        if action.get("gripper") is not None and self._caps.get("has_gripper", False):
-            has_effect = True
-            try:
-                self.device.set_gripper(float(action["gripper"]), blocking=False)
-            except TypeError:
-                self.device.set_gripper(float(action["gripper"]))
-
-        if not has_effect:
-            raise EngineError(f"update_streaming action contained no valid control fields for mode {eff!r}")
+        if self._caps.get("has_gripper", False):
+            if action.get("gripper") is not None:
+                self._dispatch_streaming_gripper("single", float(action["gripper"]))
+            if action.get("gripper_left") is not None:
+                self._dispatch_streaming_gripper("left", float(action["gripper_left"]))
+            if action.get("gripper_right") is not None:
+                self._dispatch_streaming_gripper("right", float(action["gripper_right"]))
 
         # Renew lease anchored at sample timestamp
-        anchor_ns = self._sample_times[int(sample_id)] if sample_id is not None else now_ns
-        deadman_ns = int(float(self._limits["safety"].get("deadman_ms", 200.0)) * 1e6)
+        anchor_ns = self._sample_times[int(body["sample_id"])] if body.get("sample_id") is not None else now_ns
+        deadman_ns = int(self._effective_deadman_ms(seg.config_snapshot) * 1e6)
         seg.lease_deadline_ns = max(seg.lease_deadline_ns, min(seg.deadline_ns, anchor_ns + deadman_ns))
-        seg.last_step_ns = now_ns
+        seg.last_stream_ns = now_ns
         return {"accepted": True, "clamped_fields": list(seg.clamped_fields)}
 
     def step_supervision(self) -> dict[str, Any] | None:
@@ -956,14 +1100,30 @@ class RealControlEngine:
         seg.last_step_ns = now_ns
 
         # 1. Deadman & segment deadline FIRST (never allow stale lease to issue new targets)
-        if now_ns >= seg.lease_deadline_ns:
-            reason = "segment_timeout" if now_ns >= seg.deadline_ns else "deadman_timeout"
-            return self.stop_segment(reason=reason)
+        exp_reason = seg.expiry_reason(now_ns)
+        if exp_reason is not None:
+            return self.stop_segment(reason=exp_reason)
 
-        # 2. Sample real hardware state
+        # 2. Sample real hardware state & record force accounting BEFORE guard early returns
         st = self.sample_state()
         seg.steps_executed += 1
         seg.samples.append(st)
+
+        g_err = self._pop_grip_error()
+        if g_err is not None:
+            seg.guard_events.append(f"gripper_error:{g_err}")
+            seg.error = g_err
+            return self.stop_segment(reason="gripper_error")
+
+        f_norm = st.get("force_norm_n")
+        force_valid = bool(st.get("wrench_valid") and f_norm is not None and math.isfinite(float(f_norm)))
+        fv: float | None = None
+        if force_valid:
+            fv = float(f_norm)
+            seg.force_valid_samples += 1
+            seg.force_peak_n = fv if seg.force_peak_n is None else max(seg.force_peak_n, fv)
+        else:
+            seg.force_invalid_samples += 1
 
         # 3. Hardware reflex / collision guard (NO auto-replay!)
         if st.get("in_reflex"):
@@ -989,22 +1149,8 @@ class RealControlEngine:
                     seg.guard_events.append(f"joint_limit_guard:j{j_idx + 1}:{qj:.3f}rad")
                     return self.stop_segment(reason="joint_limit_guard")
 
-        # 3c. Live measured TCP workspace guard (2 cm hysteresis margin outside configured box)
-        ee_cur_g = st.get("ee_pos_m")
-        if ee_cur_g is not None and not self._caps.get("dual_arm", False):
-            p_cur_g = np.asarray(ee_cur_g, dtype=np.float64).reshape(3)
-            w_min_g = np.asarray(self._limits["safety"]["workspace_min_m"], dtype=np.float64) - 0.02
-            w_max_g = np.asarray(self._limits["safety"]["workspace_max_m"], dtype=np.float64) + 0.02
-            if np.any(p_cur_g < w_min_g) or np.any(p_cur_g > w_max_g):
-                seg.guard_events.append(f"workspace_guard:{np.round(p_cur_g, 4).tolist()}")
-                return self.stop_segment(reason="workspace_guard")
-
-        # 4. Force accounting & guard (honest null when invalid or unavailable)
-        f_norm = st.get("force_norm_n")
-        if st.get("wrench_valid") and f_norm is not None and math.isfinite(float(f_norm)):
-            fv = float(f_norm)
-            seg.force_valid_samples += 1
-            seg.force_peak_n = fv if seg.force_peak_n is None else max(seg.force_peak_n, fv)
+        # 4. Force guards (honest null when invalid or unavailable)
+        if fv is not None:
             hard_lim = float(self._limits["safety"]["hard_force_abort_n"])
             if fv >= hard_lim:
                 seg.guard_events.append(f"hard_force_guard:{fv:.2f}N")
@@ -1015,7 +1161,6 @@ class RealControlEngine:
                 seg.guard_events.append(f"user_force_guard:{fv:.2f}N")
                 return self.stop_segment(reason="user_force_guard")
         else:
-            seg.force_invalid_samples += 1
             if seg.effective_mode == "hybrid_force" or seg.stop_conditions.get("max_force_n") is not None:
                 seg.guard_events.append("wrench_invalid")
                 return self.stop_segment(reason="wrench_invalid")
@@ -1023,21 +1168,24 @@ class RealControlEngine:
         # 5. Built-in trajectory & NUC-local hybrid_force advancement
         if seg.effective_mode == "joint_traj":
             if not st.get("is_in_control", True):
-                if seg.q_waypoints and st.get("q") is not None:
-                    q_tol = max(0.03, float(seg.stop_conditions.get("q_tol_rad", 0.02)))
-                    q_err = float(np.max(np.abs(seg.q_waypoints[-1] - np.asarray(st["q"], dtype=np.float64))))
-                    if q_err > q_tol:
-                        seg.guard_events.append(f"premature_motion_exit:q_err={q_err:.4f}rad")
-                        return self.stop_segment(reason="motion_aborted")
-                seg.normal_completion = True
-                return self.stop_segment(reason="target_reached")
+                q_cur = np.asarray(st.get("q") or (), dtype=np.float64)
+                dq_cur = np.asarray(st.get("dq") or (), dtype=np.float64)
+                q_tol = float(seg.stop_conditions.get("q_tol_rad", 0.15))
+                q_ok = (not seg.q_waypoints) or (q_cur.size == seg.q_waypoints[-1].size and float(np.max(np.abs(seg.q_waypoints[-1] - q_cur))) <= q_tol)
+                dq_ok = dq_cur.size == 0 or float(np.max(np.abs(dq_cur))) <= 0.80
+                if q_ok and dq_ok:
+                    return self.stop_segment(reason="target_reached")
+                q_err = float(np.max(np.abs(seg.q_waypoints[-1] - q_cur))) if (seg.q_waypoints and q_cur.size == seg.q_waypoints[-1].size) else -1.0
+                dq_max = float(np.max(np.abs(dq_cur))) if dq_cur.size > 0 else 0.0
+                seg.guard_events.append(f"motion_aborted:q_err={q_err:.3f},dq={dq_max:.3f}")
+                return self.stop_segment(reason="motion_aborted")
             return None
 
         if seg.effective_mode == "hybrid_force":
             # Runs both for built-in hybrid_force and custom(inner_mode="hybrid_force")
-            hf_stop = self._step_hybrid_force(seg, st, dt_s, now_ns)
-            if hf_stop is not None:
-                return self.stop_segment(reason=hf_stop)
+            hf_res = self._step_hybrid_force(seg, st, dt_s, now_ns)
+            if hf_res is not None:
+                return hf_res
         elif seg.mode != "custom":
             if seg.effective_mode in ("osc", "cartesian_impedance") and seg.pose_waypoints:
                 target_p, target_q, reached = self._interpolate_pose_waypoints(seg, now_ns)
@@ -1046,12 +1194,33 @@ class RealControlEngine:
                 final_p, final_q, _ = seg.pose_waypoints[-1]
                 pos_tol = float(seg.stop_conditions.get("pos_tol_m", 0.0015))
                 ori_tol = float(seg.stop_conditions.get("ori_tol_rad", 0.015))
-                pos_err = float(np.linalg.norm(final_p - np.asarray(st["ee_pos_m"], dtype=np.float64)))
-                ori_err = float(np.linalg.norm(orientation_error_world(quat_wxyz_to_rot(st["ee_quat_wxyz"]), quat_wxyz_to_rot(final_q))))
+                cur_pos = np.asarray(st["ee_pos_m"], dtype=np.float64)
+                cur_rot = quat_wxyz_to_rot(st["ee_quat_wxyz"])
+                pos_err = float(np.linalg.norm(final_p - cur_pos))
+                ori_err = float(np.linalg.norm(orientation_error_world(cur_rot, quat_wxyz_to_rot(final_q))))
                 dq_norm = float(np.linalg.norm(np.asarray(st.get("dq") or [0.0], dtype=np.float64)))
                 if (reached or len(seg.pose_waypoints) == 1) and pos_err <= pos_tol and ori_err <= ori_tol and dq_norm <= 0.10:
-                    seg.normal_completion = True
                     return self.stop_segment(reason="target_reached")
+                # Avoid idle waiting until segment_timeout when stiction/contact stalls the arm
+                # after the final waypoint outside pos_tol/ori_tol (opt-out via stop_on_settle=False or wrench_ff).
+                has_ff = seg.current_wrench_ff is not None and float(np.linalg.norm(seg.current_wrench_ff)) > 1e-3
+                stop_on_settle = bool(seg.stop_conditions.get("stop_on_settle", True))
+                if reached and stop_on_settle and not has_ff:
+                    dq_arr = np.asarray(st.get("dq") or (), dtype=np.float64)
+                    vel_still = dq_arr.size == 0 or float(np.max(np.abs(dq_arr))) < 0.01
+                    if not vel_still or seg.settled_since_ns is None or seg.settled_anchor_pos is None or seg.settled_anchor_rot is None:
+                        seg.settled_since_ns = now_ns if vel_still else None
+                        seg.settled_anchor_pos = cur_pos.copy() if vel_still else None
+                        seg.settled_anchor_rot = cur_rot.copy() if vel_still else None
+                    else:
+                        moved_pos = float(np.linalg.norm(cur_pos - seg.settled_anchor_pos))
+                        moved_ori = float(np.linalg.norm(orientation_error_world(cur_rot, seg.settled_anchor_rot)))
+                        if moved_pos >= 0.00025 or moved_ori >= 0.003:
+                            seg.settled_since_ns = now_ns
+                            seg.settled_anchor_pos = cur_pos.copy()
+                            seg.settled_anchor_rot = cur_rot.copy()
+                        elif (now_ns - seg.settled_since_ns) >= 800_000_000:
+                            return self.stop_segment(reason="settled")
             elif seg.effective_mode in ("joint_pd", "ik_pd") and seg.q_waypoints:
                 # Advance through EVERY intermediate waypoint sequentially (never skip obstacle waypoints!)
                 wp_idx = min(seg.q_wp_index, len(seg.q_waypoints) - 1)
@@ -1064,13 +1233,11 @@ class RealControlEngine:
                         q_t = seg.q_waypoints[seg.q_wp_index]
                     else:
                         self.device.update_joint_target(q_t)
-                        seg.normal_completion = True
                         return self.stop_segment(reason="target_reached")
                 self.device.update_joint_target(q_t)
 
         if not st.get("is_in_control", True):
-            seg.guard_events.append("unexpected_motion_exit")
-            return self.stop_segment(reason="motion_aborted")
+            return self.stop_segment(reason="motion_ended")
         return None
 
     def _interpolate_pose_waypoints(
@@ -1200,7 +1367,7 @@ class RealControlEngine:
         cmd_q = _apply_tool_rotvec_to_quat_wxyz(target_q, seg.integral_ori_trim_rad)
         return cmd_p, cmd_q
 
-    def _step_hybrid_force(self, seg: SegmentState, st: dict[str, Any], dt_s: float, now_ns: int) -> str | None:
+    def _step_hybrid_force(self, seg: SegmentState, st: dict[str, Any], dt_s: float, now_ns: int) -> dict[str, Any] | None:
         cfg = seg.config_snapshot
         lim = self._limits["hybrid_force"]
         axis = np.asarray(cfg.force_axis, dtype=np.float64).reshape(3)  # robot-pushing direction
@@ -1220,11 +1387,19 @@ class RealControlEngine:
             if f_push < 0.2:
                 if seg.contact_lost_since_ns is None:
                     seg.contact_lost_since_ns = now_ns
-                elif (now_ns - seg.contact_lost_since_ns) >= 150_000_000:
-                    # Contact lost after engagement: stop cleanly instead of pushing feedforward into free air.
+                elif (now_ns - seg.contact_lost_since_ns) >= 250_000_000:
+                    if bool(seg.stop_conditions.get("stop_on_contact_lost", False)):
+                        seg.guard_events.append("contact_lost")
+                        return self.stop_segment(reason="contact_lost")
+                    # Contact lost: zero normal feedforward and fall back to gentle re-probe at current TCP
+                    # so crossing grooves, hole chamfers, or compliant switches never aborts the segment!
                     seg.contact_confirmed = False
-                    seg.guard_events.append("contact_lost")
-                    return "contact_lost"
+                    seg.contact_start_ns = None
+                    seg.contact_lost_since_ns = None
+                    seg.admittance_s_m = 0.0
+                    seg.probe_anchor_pos = cur_pos.copy()
+                    if "contact_lost_reprobe" not in seg.guard_events:
+                        seg.guard_events.append("contact_lost_reprobe")
             else:
                 seg.contact_lost_since_ns = None
 
@@ -1238,17 +1413,26 @@ class RealControlEngine:
             v = float(np.clip((err - kr * seg.admittance_s_m) / b, -v_max, v_max))
             seg.admittance_s_m = float(np.clip(seg.admittance_s_m + v * dt_s, -s_max, s_max))
             ramp = min(1.0, max(0.0, (now_ns - int(seg.contact_start_ns or now_ns)) / 2e8))  # 0.2s ramp
+            if seg.contact_lost_since_ns is not None:
+                ramp = 0.0
             ff_vec = np.concatenate([axis * (ramp * f_des), np.zeros(3)])
             base_pos = seg.contact_anchor_pos if seg.contact_anchor_pos is not None else cur_pos
         else:
-            # Gentle bounded approach anchored strictly at segment start pose (never jump to far waypoint on tick 1).
+            # Gentle bounded approach along force_axis anchored at MEASURED start TCP (never plunge to waypoint normal!)
             v_probe = min(0.02, v_max)
             seg.admittance_s_m = float(np.clip(seg.admittance_s_m + v_probe * dt_s, -s_max, s_max))
             ff_vec = np.zeros(6, dtype=np.float64)
-            base_pos = seg.start_ee_pos if seg.start_ee_pos is not None else cur_pos
+            base_pos = seg.probe_anchor_pos if seg.probe_anchor_pos is not None else cur_pos
 
+        # Allow optional tangential force + 3D torque feedforward while normal force remains owned by hybrid_force!
+        if seg.current_wrench_ff is not None:
+            w_extra = np.asarray(seg.current_wrench_ff, dtype=np.float64).reshape(6)
+            f_tang = w_extra[:3] - float(np.dot(w_extra[:3], axis)) * axis
+            ff_vec = ff_vec + np.concatenate([f_tang, w_extra[3:]])
+
+        wp_reached = False
         if seg.pose_waypoints:
-            tang_p, target_q, _ = self._interpolate_pose_waypoints(seg, now_ns)
+            tang_p, target_q, wp_reached = self._interpolate_pose_waypoints(seg, now_ns)
             # Combine tangential pose trajectory with normal admittance displacement
             tang_delta = tang_p - base_pos
             tang_comp = tang_delta - float(np.dot(tang_delta, axis)) * axis
@@ -1266,58 +1450,125 @@ class RealControlEngine:
         w_min = np.asarray(self._limits["safety"]["workspace_min_m"], dtype=np.float64)
         w_max = np.asarray(self._limits["safety"]["workspace_max_m"], dtype=np.float64)
         cmd_pos = np.clip(cmd_pos, w_min, w_max)
-        self.device.update_cartesian_target(
-            cmd_pos,
-            target_q,
-            wrench_world_ff=ff_vec,
-            kp_pos=cfg.kp_pos,
-            kp_ori=cfg.kp_ori,
-            damping=cfg.damping,
-        )
+        self.device.update_cartesian_target(cmd_pos, target_q, wrench_world_ff=ff_vec, **seg.pending_hybrid_gains)
+        seg.pending_hybrid_gains.clear()
+        if wp_reached and seg.mode != "custom" and seg.contact_confirmed and seg.contact_lost_since_ns is None:
+            final_p, final_q, _ = seg.pose_waypoints[-1]
+            diff = final_p - cur_pos
+            tang_err = float(np.linalg.norm(diff - float(np.dot(diff, axis)) * axis))
+            ori_err = float(np.linalg.norm(orientation_error_world(quat_wxyz_to_rot(st["ee_quat_wxyz"]), quat_wxyz_to_rot(final_q))))
+            pos_tol = float(seg.stop_conditions.get("pos_tol_m", 0.005))
+            ori_tol = float(seg.stop_conditions.get("ori_tol_rad", 0.05))
+            force_tol = max(2.0, 0.35 * f_des)
+            ramped = (now_ns - int(seg.contact_start_ns or now_ns)) >= 200_000_000
+            if ramped and tang_err <= pos_tol and ori_err <= ori_tol and abs(f_push - f_des) <= force_tol:
+                # Force tracking leaves the normal axis free. Only a full pose permits post-move grip.
+                return self.stop_segment(reason="target_reached" if np.linalg.norm(diff) <= pos_tol else "force_reached")
         return None
 
     def _latch_fault(self, reason: str) -> None:
+        self._cancel_streaming_gripper()
         self._fault_reason = reason
         self._state_machine = "FAULT"
 
-    def stop_segment(self, *, reason: str = "requested_stop") -> dict[str, Any]:
+    def stop_segment(
+        self,
+        *,
+        reason: str = "requested_stop",
+        clean_custom_stop: bool = False,
+        stop_action_gripper: dict[str, float] | None = None,
+    ) -> dict[str, Any]:
         seg = self._active
         if seg is None:
+            self._cancel_streaming_gripper()
             stop_info = self.device.stop_graceful()
             return {"stopped": stop_info.get("stopped", True), "stop_trigger": reason, "state": self.sample_state()}
 
+        # Immediately invalidate queued streaming gripper commands BEFORE halting arm (non-blocking).
+        self._cancel_streaming_gripper()
         if self._state_machine == "RUNNING":
             self._state_machine = "STOPPING"
         stop_info = self.device.stop_graceful()
+        grip_quiesced = self._quiesce_streaming_gripper()
+        if not grip_quiesced:
+            seg.guard_events.append("gripper_quiesce_timeout")
+        g_err = self._pop_grip_error()
+        if g_err is not None:
+            seg.guard_events.append(f"gripper_error:{g_err}")
+            if not seg.error:
+                seg.error = g_err
+            if reason in ("custom_stop", "target_reached", "force_reached", "requested_stop") or clean_custom_stop:
+                reason = "gripper_error"
+                clean_custom_stop = False
         if not stop_info.get("stopped", True):
             self._latch_fault(f"stop_failed:{stop_info.get('error')}")
         if stop_info.get("reaction_reason"):
             reason = str(stop_info["reaction_reason"])
+            clean_custom_stop = False
             seg.guard_events.append(f"native_reaction:{reason}")
             if reason == "hard_force_guard":
                 self._latch_fault("native_hard_force_guard")
 
-        # Optional post-arm gripper action ONLY when target actually finished normally (NEVER on abort/timeout/reaction/fault!)
-        gripper_res = None
+        # Optional post-arm gripper action on normal completion (including custom reasons & touch-to-grasp user_force_guard).
+        gripper_res: Any = None
+        post_st = self.sample_state()
+        dq_post = np.asarray(post_st.get("dq") or (), dtype=np.float64)
+        arm_at_rest = dq_post.size == 0 or float(np.max(np.abs(dq_post))) <= 0.50
+        dual_goal = seg.goal.get("dual_arm") if isinstance(seg.goal.get("dual_arm"), dict) else None
+        allow_post_grip = (
+            clean_custom_stop
+            or reason in ("target_reached", "custom_stop", "user_force_guard")
+            or (reason == "settled" and bool(seg.stop_conditions.get("gripper_on_settle", False)))
+        )
+        want_grip = bool(
+            stop_action_gripper
+            or seg.goal.get("gripper") is not None
+            or (dual_goal is not None and (dual_goal.get("gripper_left") is not None or dual_goal.get("gripper_right") is not None))
+        )
+        if want_grip and allow_post_grip and not arm_at_rest:
+            seg.guard_events.append("post_gripper_skipped_arm_moving")
         if (
-            seg.goal.get("gripper") is not None
-            and seg.normal_completion
-            and not stop_info.get("reaction_reason")
+            want_grip
+            and allow_post_grip
+            and arm_at_rest
+            and grip_quiesced
             and self._state_machine != "FAULT"
             and self._caps.get("has_gripper", False)
         ):
-            gripper_res = self.device.set_gripper(float(seg.goal["gripper"]))
+            if stop_action_gripper:
+                if "gripper" in stop_action_gripper:
+                    gripper_res = self.device.set_gripper(float(stop_action_gripper["gripper"]))
+                else:
+                    gripper_res = {}
+                    for side in ("left", "right"):
+                        if f"gripper_{side}" in stop_action_gripper:
+                            w = float(stop_action_gripper[f"gripper_{side}"])
+                            if hasattr(self.device, "set_dual_gripper"):
+                                gripper_res[side] = self.device.set_dual_gripper(side, w)
+                            else:
+                                gripper_res[side] = self.device.set_gripper(w)
+            elif seg.goal.get("gripper") is not None:
+                gripper_res = self.device.set_gripper(float(seg.goal["gripper"]))
+            elif dual_goal is not None and (dual_goal.get("gripper_left") is not None or dual_goal.get("gripper_right") is not None):
+                gripper_res = {}
+                for side in ("left", "right"):
+                    if dual_goal.get(f"gripper_{side}") is not None:
+                        if hasattr(self.device, "set_dual_gripper"):
+                            gripper_res[side] = self.device.set_dual_gripper(side, float(dual_goal[f"gripper_{side}"]))
+                        else:
+                            gripper_res[side] = self.device.set_gripper(float(dual_goal[f"gripper_{side}"]))
 
+        seg.done = True
+        seg.stop_trigger = reason
+        if stop_info.get("error"):
+            seg.error = str(stop_info["error"])
         self._active = None
         if self._state_machine != "FAULT":
             self._state_machine = "IDLE"
-        final_state = self.sample_state()
-        seg.done = True
-        seg.stop_trigger = reason
-        seg.error = stop_info.get("error")
+        final_state = self.sample_state() if gripper_res is not None else {**post_st, "machine_state": self._state_machine, "fault": self._fault_reason}
 
-        # Only report force_peak_n when we have valid force samples and no sensor dropout
-        force_peak = seg.force_peak_n if (seg.force_valid_samples > 0 and seg.force_invalid_samples == 0) else None
+        # Report peak force whenever at least one valid force sample was observed (callers also see force_invalid_samples).
+        force_peak = seg.force_peak_n if seg.force_valid_samples > 0 else None
 
         result = {
             "segment": seg.segment_id,

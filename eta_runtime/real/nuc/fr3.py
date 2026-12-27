@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import copy
 import importlib.metadata
+import inspect
 import math
 import threading
 import time
@@ -28,7 +29,6 @@ import numpy as np
 from eta_runtime.control_v1.control_math import (
     matrix_to_pose,
     pose_to_matrix,
-    quat_wxyz_from_xyzw,
     quat_wxyz_to_xyzw,
     wrench_base_to_world,
 )
@@ -58,8 +58,8 @@ FR3_Q_HOME_RAD = (0.0, -0.7854, 0.0, -2.3562, 0.0, 1.5708, 0.7854)
 FR3_DEFAULT_LIMITS: dict[str, Any] = {
     "joint_traj": {
         "dq_max_rad_s": 1.2,
-        "relative_dynamics_factor": [0.05, 0.60],
-        "segment_max_s": 30.0,
+        "relative_dynamics_factor": [0.05, 1.0],
+        "segment_max_s": 60.0,
     },
     "cartesian_impedance": {
         "kp_pos": {"min": [0.0, 0.0, 0.0], "max": [3000.0, 3000.0, 3000.0], "rate_per_s": 4000.0, "unit": "N/m"},
@@ -69,55 +69,60 @@ FR3_DEFAULT_LIMITS: dict[str, Any] = {
         "translational_error_clip": [0.015, 0.015, 0.015],
         "rotational_error_clip": [0.08, 0.08, 0.08],
         "k_null": {"min": 0.0, "max": 60.0},
-        "segment_max_s": 30.0,
+        "segment_max_s": 60.0,
     },
     "osc": {
-        # Note: in franky 2.1.0 use_operational_space=True, K/D are acceleration-law gains (s^-2 / s^-1).
-        "kp_pos": {"min": [0.0, 0.0, 0.0], "max": [600.0, 600.0, 600.0], "rate_per_s": 800.0, "unit": "s^-2"},
-        "kp_ori": {"min": [0.0, 0.0, 0.0], "max": [400.0, 400.0, 400.0], "rate_per_s": 600.0, "unit": "s^-2"},
-        "damping": {"min": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "max": [80.0, 80.0, 80.0, 60.0, 60.0, 60.0], "rate_per_s": 120.0, "unit": "s^-1"},
+        # Note: in franky 2.1.0 use_operational_space=True, K/D are acceleration-law gains (s^-2 / s^-1),
+        # scaled by operational-space inertia Lambda (FR3 ~1.5-2.5 kg trans, ~0.02-0.05 kg*m^2 rot).
+        "kp_pos": {"min": [0.0, 0.0, 0.0], "max": [1500.0, 1500.0, 1500.0], "rate_per_s": 2000.0, "unit": "s^-2"},
+        "kp_ori": {"min": [0.0, 0.0, 0.0], "max": [1200.0, 1200.0, 1200.0], "rate_per_s": 1600.0, "unit": "s^-2"},
+        "damping": {"min": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "max": [120.0, 120.0, 120.0, 120.0, 120.0, 120.0], "rate_per_s": 200.0, "unit": "s^-1"},
         "wrench_ff": {"min": [-35.0, -35.0, -35.0, -8.0, -8.0, -8.0], "max": [35.0, 35.0, 35.0, 8.0, 8.0, 8.0], "unit": "N,Nm"},
         "translational_error_clip": [0.15, 0.15, 0.15],
         "rotational_error_clip": [0.60, 0.60, 0.60],
         "k_null": {"min": 0.0, "max": 60.0},
         "task_inertia_regularization": 0.01,
-        "segment_max_s": 30.0,
+        "gain_law": "tau = J^T @ Lambda @ (kp * e - d * x_dot); effective Cartesian stiffness is Lambda * kp",
+        "segment_max_s": 60.0,
     },
     "joint_pd": {
         "kp_joint": {"min": [0.0] * 7, "max": [1200.0, 1200.0, 1000.0, 1000.0, 400.0, 300.0, 200.0], "rate_per_s": 1500.0, "unit": "Nm/rad"},
         "kd_joint": {"min": [0.0] * 7, "max": [150.0, 150.0, 120.0, 120.0, 60.0, 50.0, 40.0], "rate_per_s": 250.0, "unit": "Nms/rad"},
         "cartesian_stiffness": {"min": [0.0] * 6, "max": [1500.0, 1500.0, 1500.0, 150.0, 150.0, 150.0], "unit": "N/m,Nm/rad"},
         "cartesian_damping": {"min": [0.0] * 6, "max": [200.0, 200.0, 200.0, 30.0, 30.0, 30.0], "unit": "Ns/m,Nms/rad"},
-        "segment_max_s": 30.0,
+        "segment_max_s": 60.0,
     },
     "ik_pd": {
         "kp_joint": {"min": [0.0] * 7, "max": [1200.0, 1200.0, 1000.0, 1000.0, 400.0, 300.0, 200.0], "rate_per_s": 1500.0, "unit": "Nm/rad"},
         "kd_joint": {"min": [0.0] * 7, "max": [150.0, 150.0, 120.0, 120.0, 60.0, 50.0, 40.0], "rate_per_s": 250.0, "unit": "Nms/rad"},
         "k_null": {"min": 0.0, "max": 60.0},
-        "segment_max_s": 30.0,
+        "segment_max_s": 60.0,
     },
     "hybrid_force": {
         "kp_pos": {"min": [0.0, 0.0, 0.0], "max": [3000.0, 3000.0, 3000.0], "rate_per_s": 4000.0, "unit": "N/m"},
         "kp_ori": {"min": [0.0, 0.0, 0.0], "max": [300.0, 300.0, 300.0], "rate_per_s": 400.0, "unit": "Nm/rad"},
         "damping": {"min": [0.0] * 6, "max": [350.0, 350.0, 350.0, 40.0, 40.0, 40.0], "rate_per_s": 500.0, "unit": "Ns/m,Nms/rad"},
-        "force_target_n": {"min": 0.5, "max": 30.0, "unit": "N"},
-        "admittance_damping_ns_m": {"min": 20.0, "max": 2000.0, "unit": "Ns/m"},
+        "force_target_n": {"min": 0.0, "max": 30.0, "unit": "N"},
+        "admittance_damping_ns_m": {"min": 5.0, "max": 2000.0, "unit": "Ns/m"},
         "admittance_stiffness_n_m": {"min": 0.0, "max": 1000.0, "unit": "N/m"},
-        "max_admittance_disp_m": 0.06,
-        "max_admittance_vel_mps": 0.08,
+        "max_admittance_disp_m": 0.25,
+        "max_admittance_vel_mps": 0.20,
         "wrench_ff": {"min": [-35.0, -35.0, -35.0, -8.0, -8.0, -8.0], "max": [35.0, 35.0, 35.0, 8.0, 8.0, 8.0], "unit": "N,Nm"},
-        "segment_max_s": 30.0,
+        "segment_max_s": 60.0,
     },
     "safety": {
         "max_delta_tau_nm_per_ms": 1.0,
         "hard_force_abort_n": 35.0,
         "workspace_min_m": [0.15, -0.50, 0.01],
         "workspace_max_m": [0.82, 0.50, 0.72],
-        "max_linear_vel_mps": 0.30,
-        "max_angular_vel_rad_s": 1.20,
+        "max_linear_vel_mps": 1.20,
+        "max_angular_vel_rad_s": 2.50,
+        "max_streaming_pos_jump_m": 0.15,
+        "max_streaming_ori_jump_rad": 0.60,
         "deadman_ms": 200.0,
+        "max_sample_age_ms": 250.0,
         "reflex_auto_replay": False,
-        "singularity_sigma_min": 0.02,
+        "singularity_sigma_min": 1e-3,
     },
 }
 
@@ -261,6 +266,7 @@ class Robotiq2F85Adapter:
         self._port = port
         self._max_width_m = float(max_width_m)
         self._gripper: Any = None
+        self._move_kwargs: dict[str, bool] = {}
         self._io_lock = threading.Lock()
         self._cache_lock = threading.Lock()
         self._poll_stop = threading.Event()
@@ -281,19 +287,27 @@ class Robotiq2F85Adapter:
             return False
         with self._io_lock:
             g = rq.RobotiqGripper(self._port)
-            if hasattr(g, "isActivated"):
-                if not g.isActivated():
-                    g.activate()
-                elif hasattr(g, "isStarted") and not g.isStarted(refreshStatus=False):
-                    g.start()
-            elif hasattr(g, "activate"):
-                g.activate()
+            if hasattr(g, "move"):
+                self._move_kwargs = {"start": True} if "start" in inspect.signature(g.move).parameters else {}
             self._gripper = g
         self.read_state()
         self._poll_stop.clear()
         self._poll_thread = threading.Thread(target=self._poll_loop, name="robotiq-2f85-poll", daemon=True)
         self._poll_thread.start()
         return True
+
+    def activate(self) -> None:
+        """Activation cycles the jaws and must only run on an authorized arm transition."""
+        with self._io_lock:
+            g = self._gripper
+            if hasattr(g, "isActivated"):
+                if not g.isActivated():
+                    g.activate()
+                elif not self._move_kwargs and hasattr(g, "isStarted") and not g.isStarted(refreshStatus=False):
+                    g.start()
+            elif hasattr(g, "activate"):
+                g.activate()
+        self.read_state()
 
     def _poll_loop(self) -> None:
         """10 Hz Modbus RTU poll keeping 2F-85 LED blue & cached width/object_detected fresh."""
@@ -359,7 +373,7 @@ class Robotiq2F85Adapter:
                 "gripper_error": str(exc),
             })
 
-    def move_to(self, width_m: float, *, speed: int = 180, force: int = 120, wait: bool = True) -> dict[str, Any]:
+    def move_to(self, width_m: float, *, speed: int = 180, force: int = 120) -> dict[str, Any]:
         w = max(0.0, min(self._max_width_m, float(width_m)))
         self._target_width_m = w
         pos_bits = int(round((1.0 - w / self._max_width_m) * 255.0))
@@ -367,19 +381,18 @@ class Robotiq2F85Adapter:
             if self._gripper is None:
                 raise RuntimeError("Robotiq 2F-85 gripper is not connected")
             g = self._gripper
-            if hasattr(g, "move"):
-                try:
-                    g.move(pos_bits, speed, force, start=True, wait=wait)
-                except TypeError:
-                    try:
-                        g.move(pos_bits, speed, force, start=True)
-                    except TypeError:
-                        g.move(pos_bits, speed, force)
-            elif hasattr(g, "goTo"):
-                g.goTo(pos_bits, speed=speed, force=force)
-            else:
-                raise RuntimeError(f"unsupported RobotiqGripper API on {type(g).__name__}")
-        return self.read_state() if wait else self.cached_state()
+            try:
+                if hasattr(g, "move"):
+                    g.move(pos_bits, speed, force, **self._move_kwargs)
+                elif hasattr(g, "goTo"):
+                    g.goTo(pos_bits, speed=speed, force=force)
+                else:
+                    raise RuntimeError(f"unsupported RobotiqGripper API on {type(g).__name__}")
+            except RuntimeError:
+                raise
+            except Exception as exc:
+                raise RuntimeError(f"Robotiq gripper driver error: {exc}") from exc
+        return self.read_state()
 
 
 class RobotiqFT300Monitor:
@@ -528,12 +541,8 @@ class FR3HardwareAdapter:
 
         if self.config.gripper_kind == "robotiq_2f85":
             g = Robotiq2F85Adapter(self.config.gripper_port)
-            if not g.connect():
-                raise RuntimeError(
-                    f"Failed to connect Robotiq 2F-85 gripper on {self.config.gripper_port} "
-                    "(verify pyrobotiqgripper is installed and serial port is accessible, or pass --gripper none)"
-                )
-            self._gripper = g
+            if g.connect():
+                self._gripper = g
         elif self.config.gripper_kind == "franka_hand":
             self._gripper = f.Gripper(self.config.host)
 
@@ -541,6 +550,10 @@ class FR3HardwareAdapter:
             ft = RobotiqFT300Monitor(self.config.ft_port)
             if ft.start():
                 self._ft_monitor = ft
+
+    def activate_gripper(self) -> None:
+        if isinstance(self._gripper, Robotiq2F85Adapter):
+            self._gripper.activate()
 
     def get_capabilities(self) -> dict[str, Any]:
         has_gripper = self._gripper is not None
@@ -635,16 +648,10 @@ class FR3HardwareAdapter:
                 J_raw = model.zero_jacobian(self._f.Frame.EndEffector, s)
                 jacobian = np.asarray(J_raw, dtype=np.float64).reshape(6, 7)
                 sigma_min = float(np.linalg.svd(jacobian, compute_uv=False)[-1])
-                if sigma_min < float(self.config.limits["safety"].get("singularity_sigma_min", 0.02)):
+                if sigma_min < float(self.config.limits["safety"].get("singularity_sigma_min", 1e-3)):
                     wrench_valid = False
             except Exception:
                 pass
-            if np.all(raw_wrench_o == 0.0) and (
-                float(np.linalg.norm(tau_ext)) > 1e-3
-                or (sigma_min is not None and sigma_min < 0.05)
-            ):
-                # libfranka zeroes O_F_ext_hat_K near singularities; never expose 0.0 N as a valid force reading.
-                wrench_valid = False
 
             contact_flags = {
                 "joint_contact": [bool(v) for v in getattr(s, "joint_contact", [0] * 7)],
@@ -703,11 +710,16 @@ class FR3HardwareAdapter:
             "gripper_fault_code": None,
         }
 
-    def set_gripper(self, width_m: float, *, blocking: bool = True) -> dict[str, Any]:
+    def set_gripper(self, width_m: float) -> dict[str, Any]:
         if isinstance(self._gripper, Robotiq2F85Adapter):
-            return self._gripper.move_to(width_m, wait=blocking)
+            return self._gripper.move_to(width_m)
         if self._gripper is not None:
-            self._gripper.move(float(width_m), 0.08)
+            try:
+                self._gripper.move(float(width_m), 0.08)
+            except RuntimeError:
+                raise
+            except Exception as exc:
+                raise RuntimeError(f"gripper driver error: {exc}") from exc
             return self._read_gripper_state()
         raise RuntimeError("no gripper configured on FR3 adapter")
 
@@ -793,7 +805,7 @@ class FR3HardwareAdapter:
             lo = [p[0] for p in FR3_JOINT_LIMITS_RAD]
             hi = [p[1] for p in FR3_JOINT_LIMITS_RAD]
             if q_null is not None and k_null > 0.0:
-                posture = f.PostureTask(np.asarray(q_null, dtype=float), stiffness=float(k_null), max_torque=5.0)
+                posture = f.PostureTask(np.asarray(q_null, dtype=float), stiffness=float(k_null), max_torque=12.0)
             elif k_null > 0.0:
                 # Light nullspace posture hold (matches proven lab droid nullspace_stiffness=0.2)
                 # so extended reach (x=0.75-0.78 m) and 45-90 deg wrist rotations are never pulled back.

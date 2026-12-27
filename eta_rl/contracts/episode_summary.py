@@ -17,11 +17,6 @@ from eta_rl.contracts.stats import is_infra_episode
 
 # --- Inlined pure episode classification helpers ---
 
-def is_nonexistent_typo_desk_path(path_str: str) -> bool:
-    """Return True for harmless nonexistent typo paths that do not cross into another episode desk."""
-    return False
-
-
 _THINK_RE = re.compile(r"<think>[\s\S]*?(?:</think>|$)", re.I)
 _CHAIN_IDX_RE = re.compile(r"(\d+)$")
 _REJECTED_STATUS_RE = re.compile(r"already_submitted|validationerror", re.I)

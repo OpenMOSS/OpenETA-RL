@@ -27,10 +27,10 @@ if __name__ == "__main__":
 
     install_owner_pid_watchdog()
 
-# Reserve real binary stdout before any third-party imports print warnings.
-_PROTO_OUT = os.fdopen(os.dup(1), "wb", buffering=0)
-os.dup2(2, 1)
-sys.stdout = sys.stderr
+    # Reserve binary stdout for the worker protocol before importing dependencies.
+    _PROTO_OUT = os.fdopen(os.dup(1), "wb", buffering=0)
+    os.dup2(2, 1)
+    sys.stdout = sys.stderr
 
 import mujoco
 import numpy as np

@@ -148,8 +148,8 @@ def build_agent_system_prompt(
         arm_key = "'left'|'right'" if dual_arm else "'arm'"
         lines = [
             "You control a persistent robot simulation using MCP and workspace Python.",
-            "Read the task in `obs/episode_metadata.json` and the robot contract in `robot/robot_spec.json`.",
-            f"Use `{python_bin}` for local Python (write scratch under `./` or `$TMPDIR`, not `/tmp`). Episode wall-clock budget is {timeout_s:g} s.",
+            "Task in `obs/episode_metadata.json`. Robot in `robot/robot_spec.json`.",
+            f"Use `{python_bin}` for Python. Write scratch under ./ or $TMPDIR, not /tmp. Wall-clock budget: {timeout_s:g} s.",
             f"Cameras: {cameras}. Use `observe()` for RGB-D, `delivery='state'` for proprioception.",
             "Use `execute` for bounded motion and `submit` when done.",
             (
@@ -609,8 +609,8 @@ if res and bool(res.success.item()):
         motion_note = (
             " `execute` renders no images (call `observe` afterward)."
             + (
-                " Use `q_waypoints_path` alone for `.npy`/`.json` (1–64 rows, <=128 KiB, over `duration_s`) "
-                "or `.npz` (tick-native, 1–3000 rows, <=2 MiB, `q` + `dt_s`/`timestamps_s` or 1 row/tick "
+                " Use `q_waypoints_path` alone for `.npy`/`.json` (interpolated over `duration_s`) "
+                "or `.npz` (tick-native, `q` + `dt_s`/`timestamps_s` or 1 row/tick "
                 "capped by `duration_s`, optional `gripper`/`gripper_left`/`gripper_right`)."
                 if _supports_joint
                 else ""
@@ -688,7 +688,7 @@ def build_initial_user_prompt(
     criteria_block = format_success_criteria_prompt_block(success_criteria, has_robot_sdk=has_robot_sdk)
     criteria_suffix = f"\n\n{criteria_block}" if criteria_block else ""
     if tool_contract == "clean":
-        return f"Read `obs/episode_metadata.json` for the task and call `observe()`.{criteria_suffix}"
+        return f"Call `observe()`.{criteria_suffix}"
     if tool_contract == "legacy_pilot":
         return (
             f"Episode `{episode_id}`. Read `obs/episode_metadata.json` and call `observe()`."

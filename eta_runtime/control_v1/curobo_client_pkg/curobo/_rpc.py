@@ -190,7 +190,7 @@ class _Solver:
         poses = ToolPose(result["tool_frames"], result["position"], result["quaternion"])
         spheres = _array(result["robot_spheres"]) if result.get("robot_spheres") is not None else None
         jacobians = _array(result["tool_jacobians"]) if result.get("tool_jacobians") is not None else None
-        return poses, spheres, jacobians
+        return poses, spheres, jacobians, result.get("sphere_links", ())
 
 
 class _RobotMetaMixin:

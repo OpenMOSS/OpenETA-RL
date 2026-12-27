@@ -31,7 +31,7 @@ from .schemas import (
     _sanitize_negative_zero, schema_hash,
 )
 from .verifier import GUARD_DAMPING_MODE, _force_violation_steps, force_veto_thresholds
-from .wipe_env import WIPE_MARKER_RULE
+from .wipe_env import WIPE_MARKER_RULE, WIPE_OBSTACLE_RULE
 
 if TYPE_CHECKING:
     from .backend import ObservationOutcomeV1
@@ -285,7 +285,7 @@ class _BackendObservations:
         f_min, f_max = self.env.scene.force_min_n, self.env.scene.force_max_n
         f_viol = self.env.scene.force_violation_n
         f_guard = self.env.scene.force_guard_n
-        desc = (
+        return (
             "Wipe both dirt regions (blue patch on -y and teal patch on +y) cleanly off the table using the Panda wiper pad. "
             f"{WIPE_MARKER_RULE} "
             "Keep the wiper pad roughly flat downward (within ~35 deg of vertical; strictly <= 36.9 deg) in contact with the table while maintaining "
@@ -294,16 +294,9 @@ class _BackendObservations:
             "(>= 5 consecutive steps or >= 8 cumulative steps fails the episode; 0 force-violation steps required), keep all arm links above "
             "the wiper pad collision-free from the table (0 arm-table collision steps allowed), and keep the entire robot "
             "(arm and wiper) collision-free from any visible tabletop or overhead obstacles (0 obstacle collision steps allowed). "
+            f"{WIPE_OBSTACLE_RULE} "
             "At home posture, the upright robot forearm sits in front of the workspace center in frontview and can partially split or occlude an overhead obstacle behind it."
         )
-        if str(getattr(self.env.scene, "variant", "") or "").strip() == "case_b":
-            desc += (
-                " Hint: under default-posture OSC, Cartesian end-effector motions easily swing the upper arm/elbow "
-                "(link3/link4) directly into the overhead obstacle even when the tabletop wiper path looks unobstructed—"
-                "verify full-arm clearance or pre-position into a collision-free swiveled-elbow posture (via joint_pd / cuRobo) "
-                "before running OSC, because any single obstacle contact immediately fails the episode."
-            )
-        return desc
 
     def _write_meta(self, *, include_full: bool = False) -> None:
         scene = dict(self._full_scene_dict) if include_full else dict(self._public_scene_dict)
@@ -1067,6 +1060,12 @@ class _BackendObservations:
                     seg_buffers[field].append(target_ee_val)
                 else:
                     seg_buffers[field].append(rec[source])
+            if getattr(self.env, "dual_arm", False):
+                forces = rec.get("arm_force_norm_n") or {}
+                # RoboTwin reports per-arm norms rounded to four decimals.
+                sides = [side for side, f in forces.items() if round(f, 4) == round(rec["force_norm_n"], 4)]
+                arm = (rec.get("arms") or {}).get(sides[0], {}) if len(sides) == 1 and len(forces) == 2 else {}
+                seg_buffers.setdefault("force_ee", []).append(arm.get("tcp_pos", arm.get("tcp_pos_m")))
             seg_buffers.setdefault("arm_force_world", []).append(
                 self._resolve_arm_force_world_3d(rec.get("arm_force_world_n"), active_arm=active_arm)
             )

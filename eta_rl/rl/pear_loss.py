@@ -19,13 +19,22 @@ except ImportError:
 
 
 def validate_signed_mask_kappa(kappa: float) -> float:
-    """Validate ``signed_mask_kappa``: ``0.0`` (shadow kill-switch) or ``>= 1.0`` (active)."""
+    """Validate ``signed_mask_kappa``: ``0.0`` (disabled, shadow metrics only) or ``>= 1.0``."""
     val = float(kappa)
-    if not math.isfinite(val) or val < 0.0 or (0.0 < val < 1.0):
+    if not math.isfinite(val) or (val != 0.0 and val < 1.0):
         raise ValueError(
             f"signed_mask_kappa (ETA_SIGNED_MASK_KAPPA) must be 0.0 or >= 1.0, got {kappa!r}"
         )
     return val
+
+
+def _validate_signed_scales(kappa: float, min_scale: float, max_scale: float) -> float:
+    eff_kappa = validate_signed_mask_kappa(kappa)
+    if not (0.0 < float(min_scale) <= 1.0):
+        raise ValueError(f"signed_min_scale must be in (0, 1], got {min_scale!r}")
+    if not (1.0 <= float(max_scale) < math.inf):
+        raise ValueError(f"signed_max_scale must be >= 1.0, got {max_scale!r}")
+    return eff_kappa
 
 
 def _fallback_solve_signed_factors(
@@ -99,11 +108,7 @@ class VerlTrainStepConfig:
     signed_max_scale: float = 2.0
 
     def __post_init__(self) -> None:
-        validate_signed_mask_kappa(self.signed_mask_kappa)
-        if not math.isfinite(float(self.signed_min_scale)) or not (0.0 < float(self.signed_min_scale) <= 1.0):
-            raise ValueError(f"signed_min_scale must be in (0, 1], got {self.signed_min_scale!r}")
-        if not math.isfinite(float(self.signed_max_scale)) or float(self.signed_max_scale) < 1.0:
-            raise ValueError(f"signed_max_scale must be >= 1.0, got {self.signed_max_scale!r}")
+        _validate_signed_scales(self.signed_mask_kappa, self.signed_min_scale, self.signed_max_scale)
 
 
 def apply_signed_rebalance(
@@ -126,11 +131,7 @@ def apply_signed_rebalance(
     reduces the 6 mass/count scalars across ``dp_group``, solves ``(alpha, beta)`` via
     upstream ``solve_signed_factors``, and applies per-token scaling without mutating ``response_mask``.
     """
-    eff_kappa = validate_signed_mask_kappa(kappa)
-    if not math.isfinite(float(min_scale)) or not (0.0 < float(min_scale) <= 1.0):
-        raise ValueError(f"min_scale must be in (0, 1], got {min_scale!r}")
-    if not math.isfinite(float(max_scale)) or float(max_scale) < 1.0:
-        raise ValueError(f"max_scale must be >= 1.0, got {max_scale!r}")
+    eff_kappa = _validate_signed_scales(kappa, min_scale, max_scale)
 
     valid = response_mask > 0.0
 
@@ -178,27 +179,20 @@ def apply_signed_rebalance(
         dist.all_reduce(vec, op=dist.ReduceOp.SUM, group=dp_group)
     g_removed, g_pos_base, g_added, g_neg_base, g_pos_hit_tokens, g_neg_hit_tokens = vec.tolist()
 
-    if eff_kappa == 0.0:
-        adv_zero = advantages_1d.to(dtype=torch.float32).unsqueeze(-1) * valid.to(dtype=torch.float32)
-        return adv_zero, {
-            "penalty/signed/pos_hit_tokens": float(g_pos_hit_tokens),
-            "penalty/signed/pos_mass_removed": 0.0,
-            "penalty/signed/pos_scale": 1.0,
-            "penalty/signed/pos_scale_clamped": 0.0,
-            "penalty/signed/neg_hit_tokens": float(g_neg_hit_tokens),
-            "penalty/signed/neg_scale": 1.0,
-        }
-
-    alpha, alpha_clamped, beta, _beta_clamped = solve_signed_factors(
-        g_removed,
-        g_pos_base,
-        g_added,
-        g_neg_base,
-        min_scale=float(min_scale),
-        max_scale=float(max_scale),
+    alpha, alpha_clamped, beta, _beta_clamped = (
+        (1.0, False, 1.0, False)
+        if eff_kappa == 0.0
+        else solve_signed_factors(
+            g_removed,
+            g_pos_base,
+            g_added,
+            g_neg_base,
+            min_scale=float(min_scale),
+            max_scale=float(max_scale),
+        )
     )
 
-    if local_empty_shard:
+    if local_empty_shard or eff_kappa == 0.0:
         adv_2d = advantages_1d.to(dtype=torch.float32).unsqueeze(-1) * valid.to(dtype=torch.float32)
     else:
         adv_out = torch.where(valid, adv_f64, 0.0)

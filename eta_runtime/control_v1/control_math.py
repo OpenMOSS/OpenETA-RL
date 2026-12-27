@@ -98,7 +98,6 @@ def joint_pd_torque(
     q: Sequence[float] | np.ndarray,
     dq: Sequence[float] | np.ndarray,
     q_target: Sequence[float] | np.ndarray,
-    *,
     kp_joint: Sequence[float] | np.ndarray = (180.0, 180.0, 160.0, 160.0, 100.0, 80.0, 60.0),
     kd_joint: Sequence[float] | np.ndarray = (24.0, 24.0, 22.0, 22.0, 14.0, 12.0, 8.0),
     qfrc_bias: Sequence[float] | np.ndarray | None = None,
@@ -282,10 +281,9 @@ def osc_torque(
 ) -> tuple[np.ndarray, float]:
     """Sentis-Khatib dynamically consistent prioritized OSC torque + updated Z force integral.
 
-    Returns ``(tau_cmd, new_force_int_z)``. Matches built-in ``ActiveController._compute_osc``
-    bit-for-bit when supplied the active controller's gains/posture (see ``robot/robot_spec.json``
-    ``controller_defaults``, e.g. ``kp_pos=(360,360,360)``, ``k_null=14.0``, ``q_null=q_home``)
-    and robot ``torque_limits``; pass ``f_pos_max=None`` or custom caps/gains to lift built-in limits.
+    Returns ``(tau_cmd, new_force_int_z)``. To match built-in simulation OSC, use the
+    active gains, posture and robot torque limits, and set ``f_pos_max``, ``f_xy_clip``,
+    ``f_z_clip`` and ``f_z_contact_clip`` to ``None``.
     """
     q_arr = np.asarray(q, dtype=np.float64).reshape(-1)
     dof = q_arr.size
@@ -487,8 +485,8 @@ def quat_wxyz_to_rot(q_wxyz: Sequence[float] | np.ndarray) -> np.ndarray:
     """Convert unit quaternion ``[w, x, y, z]`` to a 3x3 rotation matrix (pure NumPy)."""
     q = np.asarray(q_wxyz, dtype=np.float64).reshape(4)
     n = float(np.linalg.norm(q))
-    if n < 1e-12:
-        raise ValueError("quaternion norm is zero")
+    if not np.isfinite(n) or n < 1e-12:
+        raise ValueError("quaternion norm must be finite and nonzero")
     w, x, y, z = q / n
     xx, yy, zz = x * x, y * y, z * z
     xy, xz, yz = x * y, x * z, y * z
@@ -526,6 +524,46 @@ def rot_to_quat_wxyz(R: Sequence[Sequence[float]] | np.ndarray) -> np.ndarray:
     if q[0] < 0.0:
         q = -q
     return q
+
+
+def quat_mul_wxyz(q1, q2) -> np.ndarray:
+    """Compose rotations, applying q2 first."""
+    return rot_to_quat_wxyz(quat_wxyz_to_rot(q1) @ quat_wxyz_to_rot(q2))
+
+
+def _unit3(v) -> np.ndarray:
+    v = np.asarray(v, dtype=float).reshape(3)
+    length = np.linalg.norm(v)
+    if not np.isfinite(length) or length < 1e-12:
+        raise ValueError("expected a finite, non-degenerate direction")
+    return v / length
+
+
+def quat_from_axes(*, tool_z, tool_x=None, tool_y=None) -> np.ndarray:
+    """Align tool Z and the perpendicular projection of exactly one X or Y hint."""
+    if (tool_x is None) == (tool_y is None):
+        raise ValueError("provide exactly one of tool_x or tool_y")
+    z = _unit3(tool_z)
+    y = np.cross(z, _unit3(tool_x)) if tool_x is not None else _unit3(tool_y)
+    x = _unit3(np.cross(y, z))
+    return rot_to_quat_wxyz(np.column_stack((x, np.cross(z, x), z)))
+
+
+def signed_plane_rotation_rad(n0, n1, axis, *, reference=None) -> float:
+    """Signed turn about axis in [-pi, pi]. Optional reference orients both projected normals."""
+    a = _unit3(axis)
+
+    def projected(n):
+        n = _unit3(n)
+        return _unit3(n - (n @ a) * a)
+
+    u, v = projected(n0), projected(n1)
+    if reference is not None:
+        ref = projected(reference)
+        if min(abs(u @ ref), abs(v @ ref)) < 1e-12:
+            raise ValueError("reference is perpendicular to a projected normal")
+        u, v = u * np.sign(u @ ref), v * np.sign(v @ ref)
+    return math.atan2(a @ np.cross(u, v), u @ v)
 
 
 def orientation_error_world(R_cur: np.ndarray, R_des: np.ndarray, *, legacy_acos: bool = False) -> np.ndarray:
@@ -843,6 +881,17 @@ def gripper_world_bounds(
             out["pad_midpoint_world_m"] = _r4(0.5 * (pad_centers_world[0] + pad_centers_world[1]))
             out["axial_extension_from_open_m"] = round(float(dz_arc), 4)
     return out
+
+
+def self_occlusion_mask(world_pos_m, bounds: dict[str, Any]) -> np.ndarray:
+    """Flag (..., 3) points inside individual pad or palm AABBs from gripper_world_bounds."""
+    xyz = np.asarray(world_pos_m)
+    if xyz.shape[-1:] != (3,):
+        raise ValueError("world_pos_m must have shape (..., 3)")
+    mask = np.zeros(xyz.shape[:-1], dtype=bool)
+    for box in (*bounds["pad_boxes_world_m"], bounds["palm_box_aabb_world_m"]):
+        mask |= np.all((xyz >= box["min"]) & (xyz <= box["max"]), axis=-1)
+    return mask
 
 
 # === Saved-Capture RGB-D Unprojection & Shared Pure-NumPy Geometry ===
@@ -1290,34 +1339,45 @@ def _unproject_depth_uv(
     v: np.ndarray,
     *,
     pixel_offset: float = 0.5,
+    near_m: float = 0.0,
+    far_m: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Vectorized OpenCV pinhole unprojection shared by pilot observe() and unproject_capture()."""
     u_i = np.asarray(u, dtype=np.int64).reshape(-1)
     v_i = np.asarray(v, dtype=np.int64).reshape(-1)
     n = u_i.shape[0]
-    if n == 0:
-        return (
-            np.empty((0, 2), dtype=np.int64),
-            np.empty((0,), dtype=np.float64),
-            np.empty((0, 3), dtype=np.float64),
-            np.empty((0,), dtype=bool),
-        )
     pixel_xy = np.stack([u_i, v_i], axis=1)
     z = np.asarray(depth[v_i, u_i], dtype=np.float64)
-    valid = np.isfinite(z) & (z > 0.0)
+    valid = np.isfinite(z) & (z > 0.0) & (z >= float(near_m))
+    if far_m is not None:
+        valid &= z <= float(far_m)
     depth_m = np.where(valid, z, np.nan)
     world_pos_m = np.full((n, 3), np.nan, dtype=np.float64)
     if np.any(valid):
-        K = np.asarray(intrinsic, dtype=np.float64).reshape(3, 3)
-        T_c2w = np.asarray(camera_to_world, dtype=np.float64).reshape(4, 4)
-        u_v = u_i[valid].astype(np.float64)
-        v_v = v_i[valid].astype(np.float64)
-        z_v = z[valid]
-        hom = np.vstack([u_v + float(pixel_offset), v_v + float(pixel_offset), np.ones_like(u_v)])
-        xyz = np.linalg.solve(K, hom) * z_v[None, :]
-        cam_h = np.vstack([xyz, np.ones((1, xyz.shape[1]), dtype=np.float64)])
-        world_pos_m[valid] = (T_c2w @ cam_h)[:3].T
+        world_pos_m[valid] = unproject_pixels(
+            pixel_xy[valid],
+            z[valid],
+            intrinsic,
+            camera_to_world,
+            pixel_offset=pixel_offset,
+        )
     return pixel_xy, depth_m, world_pos_m, valid
+
+
+def _capture_id(capture_id: str | Path) -> str:
+    cid = str(capture_id).removeprefix("obs/").removesuffix("/")
+    if not cid or cid == ".." or Path(cid).name != cid:
+        raise ValueError(f"invalid capture_id={capture_id!r}")
+    return cid
+
+
+def _load_rgb_array(path: Path, shape: tuple[int, int]) -> np.ndarray:
+    from PIL import Image
+
+    with Image.open(path) as img:
+        if img.size[::-1] != shape:
+            raise ValueError(f"RGB shape {img.size[::-1]} does not match manifest {shape}")
+        return np.asarray(img.convert("RGB"), dtype=np.uint8)
 
 
 def unproject_capture(
@@ -1328,6 +1388,7 @@ def unproject_capture(
     normalized: bool = True,
     obs_dir: str | Path = "obs",
     as_grid: bool = False,
+    include_rgb: bool = False,
 ) -> dict[str, Any]:
     """Vectorized NumPy unprojection from a saved capture under ``<obs_dir>/<capture_id>/``.
 
@@ -1336,10 +1397,11 @@ def unproject_capture(
     or pixel ``[u, v]`` when ``normalized=False``) or the full image grid (``coords=None``).
     Honors explicit ``pixel_origin`` (``'corner'`` -> ``+0.5``, ``'center'`` -> ``0.0``) and
     both ``camera_to_world`` and ``camera_to_base`` manifests.
+    Set ``include_rgb=True`` for uint8 ``rgb`` aligned with every pixel, including invalid depths.
     """
     if as_grid and coords is not None:
         raise ValueError("as_grid=True requires coords=None (full image grid)")
-    capture_dir = Path(obs_dir) / capture_id
+    capture_dir = Path(obs_dir) / _capture_id(capture_id)
     manifest = json.loads((capture_dir / "cameras.json").read_text(encoding="utf-8"))
     parsed = parse_manifest_camera(manifest, camera, strict=False)
     width, height = parsed["width"], parsed["height"]
@@ -1348,13 +1410,7 @@ def unproject_capture(
         raise ValueError(f"invalid saved depth shape {depth.shape} for camera {camera!r} (expected {(height, width)})")
 
     if coords is None:
-        vv, uu = np.meshgrid(
-            np.arange(height, dtype=np.int64),
-            np.arange(width, dtype=np.int64),
-            indexing="ij",
-        )
-        u = uu.reshape(-1)
-        v = vv.reshape(-1)
+        v, u = np.indices((height, width), dtype=np.int64).reshape(2, -1)
     else:
         arr = np.asarray(coords, dtype=np.float64)
         if arr.ndim == 1 and arr.shape == (2,):
@@ -1385,19 +1441,25 @@ def unproject_capture(
         u,
         v,
         pixel_offset=parsed["pixel_offset"],
+        near_m=parsed["near_m"],
+        far_m=parsed["far_m"],
     )
     if as_grid:
         pixel_xy = pixel_xy.reshape(height, width, 2)
         depth_m = depth_m.reshape(height, width)
         world_pos_m = world_pos_m.reshape(height, width, 3)
         valid = valid.reshape(height, width)
-    return {
+    result = {
         "pixel_xy": pixel_xy,
         "depth_m": depth_m,
         "world_pos_m": world_pos_m,
         "valid": valid,
         "base_to_world": parsed["base_to_world"],
     }
+    if include_rgb:
+        rgb = _load_rgb_array(capture_dir / f"{camera}_rgb.png", (height, width))
+        result["rgb"] = rgb if as_grid else rgb[v, u]
+    return result
 
 
 # === Legacy V1 Calibrated-Pixel Unprojection ===

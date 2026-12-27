@@ -5,9 +5,9 @@ from __future__ import annotations
 import collections
 import contextlib
 import io
-import json
 import os
 import pickle
+import re
 import select
 import signal
 import struct
@@ -16,16 +16,14 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
-import numpy as np
-import math
-import re
 from typing import Any
-from PIL import Image
-from .control_math import (
-    select_patch_depth_m as select_patch_depth_m,
-    unproject_calibrated_pixel as unproject_calibrated_pixel,
-)
+
+import numpy as np
+
+if __package__:
+    from .control_math import unproject_calibrated_pixel
+else:
+    from control_math import unproject_calibrated_pixel
 
 DEFAULT_RPC_TIMEOUT_S = float(os.environ.get("ETA_CONTROL_WORKER_RPC_TIMEOUT_S", "120.0"))
 
@@ -376,6 +374,7 @@ DEFAULT_EXTRA_LIB_DIRS: tuple[Path, ...] = (
 )
 
 
+@dataclass(frozen=True)
 class ManipulationSceneConfig:
     """Static + verifier metadata for a control_v1 manipulation episode."""
 
@@ -427,6 +426,7 @@ class ManipulationSceneConfig:
         }
 
 
+@dataclass
 class ProxyMjData:
     """Minimal MjData-compatible container exposing 7-DoF qpos/qvel to ControlV1Backend."""
 

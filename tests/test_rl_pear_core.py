@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import math
+import sys
 
 import pytest
 
@@ -26,6 +28,25 @@ from eta_rl.rl.pear_loss import (
 )
 from eta_rl.rl.reward import apply_crash_invalid_reward, verdict_to_reward_payload
 from eta_rl.rl.trajectory_records import SparseTrajectoryInput
+
+
+def test_rlvr_example_cpu(monkeypatch, capsys):
+    pytest.importorskip("safetensors")
+    from scripts import train_rlvr_example
+
+    prev_threads = torch.get_num_threads()
+    monkeypatch.setattr(sys, "argv", ["train_rlvr_example.py", "--dry-run-cpu"])
+    try:
+        train_rlvr_example.main()
+    finally:
+        torch.set_num_threads(prev_threads)
+    metrics = json.loads(capsys.readouterr().out)
+    assert metrics["device"] == "cpu"
+    short, long, failed = metrics["shaped_rewards"]
+    assert failed == 0.0 < long < short < 1.0
+    assert math.isfinite(metrics["policy_loss"])
+    assert 0 < metrics["grad_norm"] < math.inf
+    assert metrics["optimizer_stepped"] and metrics["weight_delta"] > 0
 
 
 def test_pear_grpo_mean_only_centering_defaults():
@@ -147,47 +168,23 @@ def test_pass_only_channel_weighted_length_regularization():
             episode_idx=ep_idx,
         )
 
+    def _rec(ep_idx: int, reward: float, tokens: int | None, channels: dict[str, int] | None = None) -> dict:
+        ri: dict = {
+            "variant": "libero:libero_spatial:0",
+            "reasoning_effort": "medium",
+            "episode_output_tokens": tokens,
+        }
+        if channels is not None:
+            ri["channel_tokens"] = channels
+        return {"episode_idx": ep_idx, "reward": reward, "reward_info": ri}
+
     # Multi-chain episode 0 (2 chains) + passing episode 1 + failing episode 2 + missing-tokens pass episode 3
     trajs = [_dummy_traj(1.0, 0), _dummy_traj(1.0, 0), _dummy_traj(1.0, 1), _dummy_traj(0.0, 2), _dummy_traj(1.0, 3)]
     records = [
-        {
-            "episode_idx": 0,
-            "reward": 1.0,
-            "reward_info": {
-                "variant": "libero:libero_spatial:0",
-                "reasoning_effort": "medium",
-                "episode_output_tokens": 1000,
-                "channel_tokens": {"think": 600, "tool": 300, "handoff": 0, "content": 100, "stop": 0},
-            },
-        },
-        {
-            "episode_idx": 1,
-            "reward": 1.0,
-            "reward_info": {
-                "variant": "libero:libero_spatial:0",
-                "reasoning_effort": "medium",
-                "episode_output_tokens": 2000,
-                "channel_tokens": {"think": 1000, "tool": 500, "handoff": 100, "content": 400, "stop": 0},
-            },
-        },
-        {
-            "episode_idx": 2,
-            "reward": 0.0,
-            "reward_info": {
-                "variant": "libero:libero_spatial:0",
-                "reasoning_effort": "medium",
-                "episode_output_tokens": 500,
-            },
-        },
-        {
-            "episode_idx": 3,
-            "reward": 1.0,
-            "reward_info": {
-                "variant": "libero:libero_spatial:0",
-                "reasoning_effort": "medium",
-                "episode_output_tokens": None,
-            },
-        },
+        _rec(0, 1.0, 1000, {"think": 600, "tool": 300, "handoff": 0, "content": 100, "stop": 0}),
+        _rec(1, 1.0, 2000, {"think": 1000, "tool": 500, "handoff": 100, "content": 400, "stop": 0}),
+        _rec(2, 0.0, 500),
+        _rec(3, 1.0, None),
     ]
 
     shaped_trajs, shaped_recs = apply_group_length_regularization(trajs, records)

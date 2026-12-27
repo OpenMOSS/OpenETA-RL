@@ -33,50 +33,66 @@ def _compact_sample(sample: dict[str, Any]) -> dict[str, Any]:
 
 
 def _peak_force_sample_index(samples: list[dict[str, Any]]) -> int | None:
-    best_idx: int | None = None
-    best_val = -1.0
-    for idx, s in enumerate(samples):
-        fv = s.get("force_norm_n")
-        if fv is None:
+    peak_idx: int | None = None
+    peak_val = -1.0
+    for i, s in enumerate(samples):
+        if not s.get("wrench_valid"):
             continue
-        try:
-            f = float(fv)
-        except (TypeError, ValueError):
+        f_raw = s.get("force_norm_n")
+        if f_raw is None:
             continue
-        if f > best_val:
-            best_val = f
-            best_idx = idx
-    return best_idx
+        fv = float(f_raw)
+        if fv > peak_val:
+            peak_val = fv
+            peak_idx = i
+    return peak_idx
 
 
 def _fit_result_to_wire(res: dict[str, Any], *, max_bytes: int = 48000) -> dict[str, Any]:
-    """Guarantee a segment result or stop reply encodes strictly below MAX_LINE_BYTES."""
+    """Guarantee a segment result or stop reply encodes strictly below MAX_LINE_BYTES.
+
+    Pins first, max-force peak, and last samples in chronological order when decimating.
+    """
     out = dict(res)
-    raw_samples = list(out.get("samples") or [])
-    compact_samples = [_compact_sample(s) for s in raw_samples]
+    compact_samples = [_compact_sample(s) for s in (out.get("samples") or [])]
     out["samples"] = compact_samples
     if isinstance(out.get("state"), dict):
         out["state"] = _compact_sample(out["state"])
-    while True:
+
+    def _fits(cand: dict[str, Any]) -> bool:
         try:
-            enc = encode_message({"v": 1, "kind": "evt", "event": "result", "session": "0" * 16, "segment": 99999, "body": out})
-            if len(enc) <= max_bytes:
-                return out
+            enc = encode_message({"v": 1, "kind": "evt", "event": "result", "session": "0" * 16, "segment": 99999, "body": cand})
+            return len(enc) <= max_bytes
         except WireError:
-            pass
-        cur = out.get("samples") or []
-        if len(cur) <= 2:
-            out["samples"] = cur[-1:] if cur else []
-            return out
-        keep_n = max(2, len(cur) // 2)
-        stride = max(1, len(cur) // keep_n)
-        indices = set(range(0, len(cur), stride))
-        indices.add(0)
-        indices.add(len(cur) - 1)
-        peak_idx = _peak_force_sample_index(cur)
+            return False
+
+    if _fits(out):
+        return out
+
+    n = len(compact_samples)
+    peak_idx = _peak_force_sample_index(compact_samples)
+    stride = 2
+    while stride < n:
+        keep = set(range(0, n, stride)) | {n - 1}
         if peak_idx is not None:
-            indices.add(peak_idx)
-        out["samples"] = [cur[i] for i in sorted(indices)]
+            keep.add(peak_idx)
+        out["samples"] = [compact_samples[i] for i in sorted(keep)]
+        if _fits(out):
+            return out
+        stride *= 2
+
+    # Final bounded fallback: pinned [first, peak, last] -> [peak, last] -> [last] -> []
+    pinned = sorted({0, n - 1} | ({peak_idx} if peak_idx is not None else set())) if n else []
+    for subset in (
+        [compact_samples[i] for i in pinned],
+        [compact_samples[i] for i in sorted(({peak_idx} if peak_idx is not None else set()) | ({n - 1} if n else set()))],
+        compact_samples[-1:] if n else [],
+        [],
+    ):
+        out["samples"] = subset
+        if _fits(out):
+            return out
+    return out
 
 
 class NucControlServer:
@@ -91,7 +107,7 @@ class NucControlServer:
         supervision_hz: float = 200.0,
         state_push_hz: float = 50.0,
         ssl_context: ssl.SSLContext | None = None,
-        auth_token: str | None = None,
+        allow_remote_arm: bool = False,
     ) -> None:
         self.engine = engine
         self._host = host
@@ -99,7 +115,7 @@ class NucControlServer:
         self._sup_dt = 1.0 / max(10.0, float(supervision_hz))
         self._push_dt = 1.0 / max(1.0, float(state_push_hz))
         self._ssl_context = ssl_context
-        self._auth_token = (auth_token or "").strip() or None
+        self._allow_remote_arm = bool(allow_remote_arm)
 
         self._sock: socket.socket | None = None
         self._stop_evt = threading.Event()
@@ -148,28 +164,15 @@ class NucControlServer:
         if self._sup_thread is not None:
             self._sup_thread.join(timeout=2.0)
 
-    def _enqueue_send(self, frame: bytes, *, critical: bool = False) -> None:
+    def _enqueue_send(self, frame: bytes) -> None:
         q = self._send_queue
         if q is None:
             return
         try:
             q.put_nowait(frame)
-            return
         except queue.Full:
-            if not critical:
-                # Drop stale state pushes if consumer lags; never block supervision loop.
-                return
-        # Critical result frame: evict oldest stale frames so PC2 never hangs waiting for segment result.
-        for _ in range(4):
-            try:
-                q.get_nowait()
-            except queue.Empty:
-                break
-            try:
-                q.put_nowait(frame)
-                return
-            except queue.Full:
-                continue
+            # Drop stale state pushes if consumer lags; never block supervision loop.
+            pass
 
     def _emit_result_event(self, res: dict[str, Any]) -> None:
         wire_res = _fit_result_to_wire(res)
@@ -180,7 +183,7 @@ class NucControlServer:
             body=wire_res,
         )
         try:
-            self._enqueue_send(encode_message(evt), critical=True)
+            self._enqueue_send(encode_message(evt))
         except WireError:
             wire_res["samples"] = []
             evt = make_event(
@@ -189,7 +192,7 @@ class NucControlServer:
                 segment=int(res.get("segment", 0)),
                 body=wire_res,
             )
-            self._enqueue_send(encode_message(evt), critical=True)
+            self._enqueue_send(encode_message(evt))
 
     def _supervision_loop(self) -> None:
         last_push = 0.0
@@ -210,7 +213,7 @@ class NucControlServer:
                             event="state",
                             session=self._active_session,
                             segment=seg_id,
-                            body=_compact_sample(st),
+                            body=st,
                         )
                         try:
                             self._enqueue_send(encode_message(evt))
@@ -327,10 +330,6 @@ class NucControlServer:
         body = req.get("body") if isinstance(req.get("body"), dict) else {}
         sess = str(req.get("session", ""))
 
-        if op == "get_capabilities" and self._auth_token is not None:
-            provided = str(body.get("auth_token") or "")
-            if not secrets.compare_digest(provided, self._auth_token):
-                return make_reply(session="", ack=seq, segment=seg, ok=False, error="authentication failed")
         if op != "get_capabilities":
             if sess != self._active_session:
                 return make_reply(session=self._active_session, ack=seq, segment=seg, ok=False, error="session mismatch")
@@ -366,33 +365,35 @@ class NucControlServer:
                     return make_reply(session=self._active_session, ack=seq, segment=seg, ok=True, body=self.engine.renew_lease(seg, sample_id=body.get("sample_id")))
                 if op == "update":
                     rep = self.engine.update_streaming(seg, body)
-                    if isinstance(rep, dict) and isinstance(rep.get("result"), dict):
-                        rep = dict(rep, result=_fit_result_to_wire(rep["result"]))
+                    if "result" in rep and isinstance(rep["result"], dict):
+                        rep["result"] = _fit_result_to_wire(rep["result"])
                     return make_reply(session=self._active_session, ack=seq, segment=seg, ok=True, body=rep)
                 if op == "stop":
                     res = self.engine.stop_segment(reason=str(body.get("reason") or "requested_stop"))
                     return make_reply(session=self._active_session, ack=seq, segment=seg, ok=True, body=_fit_result_to_wire(res))
                 if op == "arm":
+                    if not self._allow_remote_arm:
+                        return make_reply(session=self._active_session, ack=seq, segment=seg, ok=False, error="remote arm disabled on NUC server (pass --allow-remote-arm or start with --armed)")
                     return make_reply(session=self._active_session, ack=seq, segment=seg, ok=True, body=self.engine.arm())
                 if op == "disarm":
                     return make_reply(session=self._active_session, ack=seq, segment=seg, ok=True, body=self.engine.disarm())
                 if op == "clear_fault":
+                    if not self._allow_remote_arm:
+                        return make_reply(session=self._active_session, ack=seq, segment=seg, ok=False, error="remote clear_fault disabled on NUC server (pass --allow-remote-arm or recover locally)")
                     return make_reply(session=self._active_session, ack=seq, segment=seg, ok=True, body=self.engine.clear_fault(recover_hardware=bool(body.get("recover_hardware", True))))
                 return make_reply(session=self._active_session, ack=seq, segment=seg, ok=False, error=f"unknown op {op!r}")
             except (EngineError, RuntimeError, ValueError) as exc:
+                # Expired renew/update can finish the segment inside the rejected RPC.
+                for pending in self.engine.pop_pending_results():
+                    self._emit_result_event(pending)
                 return make_reply(session=self._active_session, ack=seq, segment=seg, ok=False, error=str(exc))
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="ETA Real-Robot NUC 1 kHz Control Server (franky >= 2.1.0)")
+    parser = argparse.ArgumentParser(description="ETA Real-Robot Control NUC 1 kHz Server (franky >= 2.1.0)")
     parser.add_argument("--robot-host", default="172.16.0.3", help="Franka FCI IP address")
-    parser.add_argument("--bind", default="127.0.0.1", help="TCP bind host (set to dedicated robot NIC IP, e.g. 172.16.0.2)")
+    parser.add_argument("--bind", default="127.0.0.1", help="TCP bind host (pass dedicated LAN IP for PC2)")
     parser.add_argument("--port", type=int, default=4243, help="TCP bind port")
-    parser.add_argument("--tls-cert", default=None, help="Optional PEM server certificate for TLS/mTLS")
-    parser.add_argument("--tls-key", default=None, help="Optional PEM server private key for TLS/mTLS")
-    parser.add_argument("--tls-ca", default=None, help="Optional PEM CA bundle to require client certificates (mTLS)")
-    parser.add_argument("--auth-token", default=None, help="Optional shared secret token required on handshake (or set ETA_NUC_TOKEN)")
-    parser.add_argument("--disarmed", action="store_true", help="Start engine in DISARMED state requiring explicit arm RPC")
     parser.add_argument("--gripper", default="robotiq_2f85", choices=("robotiq_2f85", "franka_hand", "none"))
     parser.add_argument("--gripper-port", default="/dev/ttyUSB0")
     parser.add_argument("--ft-port", default=None, help="Optional Robotiq FT-300 serial port for keepalive monitoring")
@@ -404,25 +405,15 @@ def main() -> None:
     parser.add_argument("--gripper-geometry-json", default=None)
     parser.add_argument("--default-mode", default="joint_traj")
     parser.add_argument("--disable-modes", nargs="*", default=(), help="Controller modes to omit from capabilities/MCP")
+    parser.add_argument("--armed", action="store_true", help="Start engine armed (default: DISARMED)")
+    parser.add_argument("--allow-remote-arm", action="store_true", help="Permit remote TCP arm/clear_fault on trusted LAN")
     parser.add_argument("--ignore-realtime", action="store_true", help="Allow running without PREEMPT_RT (e.g. franky-sim)")
     args = parser.parse_args()
 
     import copy
     import json
-    import os
     from pathlib import Path
     from .fr3 import FR3_DEFAULT_LIMITS, FR3Config, FR3HardwareAdapter
-
-    ssl_ctx: ssl.SSLContext | None = None
-    if args.tls_cert or args.tls_key:
-        if not (args.tls_cert and args.tls_key):
-            raise SystemExit("Both --tls-cert and --tls-key must be provided to enable TLS")
-        ssl_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        ssl_ctx.load_cert_chain(certfile=args.tls_cert, keyfile=args.tls_key)
-        if args.tls_ca:
-            ssl_ctx.load_verify_locations(cafile=args.tls_ca)
-            ssl_ctx.verify_mode = ssl.CERT_REQUIRED
-    auth_token = args.auth_token or os.environ.get("ETA_NUC_TOKEN") or None
 
     limits = copy.deepcopy(FR3_DEFAULT_LIMITS)
     if args.workspace_min is not None:
@@ -451,8 +442,8 @@ def main() -> None:
     )
     adapter = FR3HardwareAdapter(cfg)
     adapter.connect()
-    engine = RealControlEngine(adapter, armed=not args.disarmed)
-    srv = NucControlServer(engine, host=args.bind, port=args.port, ssl_context=ssl_ctx, auth_token=auth_token)
+    engine = RealControlEngine(adapter, armed=bool(args.armed))
+    srv = NucControlServer(engine, host=args.bind, port=args.port, allow_remote_arm=bool(args.allow_remote_arm))
     addr = srv.start()
     print(f"[ETA-NUC] Listening on tcp://{addr[0]}:{addr[1]} (FR3={args.robot_host}, franky={adapter._franky_version})", flush=True)
     try:

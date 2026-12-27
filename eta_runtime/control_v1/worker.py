@@ -91,6 +91,19 @@ def _sanitize(text: str, limit: int = 300) -> str:
     return cleaned[:limit]
 
 
+def _controller_error(exc: Exception) -> str:
+    line = exc.lineno if isinstance(exc, SyntaxError) and exc.filename == "<custom_controller>" else None
+    for frame, lineno in traceback.walk_tb(exc.__traceback__):
+        if frame.f_code.co_filename == "<custom_controller>":
+            line = lineno
+    # Exclude __notes__ and stack frames; preserve user exception type + message for debugging.
+    exc_lines = traceback.format_exception_only(type(exc), exc)
+    notes = getattr(exc, "__notes__", None) or []
+    core = exc_lines[: len(exc_lines) - len(notes)] or exc_lines
+    tail = ("".join(core).splitlines() or [type(exc).__name__])[-1]
+    return f"<custom_controller> line {line}: {tail}" if line else tail
+
+
 def _parse_vec(val: Any, expected_len: int, name: str) -> list[float]:
     arr = np.asarray(val, dtype=np.float64).reshape(-1)
     if arr.size != expected_len:
@@ -453,6 +466,15 @@ def _normalize_action(
     return out
 
 
+class _MissingGoalKey(KeyError):
+    """A policy needs a goal field supplied only at execution time."""
+
+
+class _DryRunGoal(dict):
+    def __missing__(self, key):
+        raise _MissingGoalKey(key)
+
+
 def main() -> None:
     # Redirect stray print() calls inside user code away from stdout JSON protocol.
     real_stdout = sys.stdout
@@ -497,8 +519,7 @@ def main() -> None:
             action_space=action_space,
         )
     except Exception as exc:
-        tb_last = (traceback.format_exc().splitlines() or [type(exc).__name__])[-1]
-        send({"ok": False, "kind": "model", "error": _sanitize(f"load failed: {tb_last}")})
+        send({"ok": False, "kind": "model", "error": _sanitize(f"load failed: {_controller_error(exc)}")})
         return
 
     send({"ok": True})
@@ -516,7 +537,7 @@ def main() -> None:
             return
 
         try:
-            raw = fn(obs, goal)
+            raw = fn(obs, _DryRunGoal(goal) if req.get("op") == "dry_run" else goal)
             action = _normalize_action(
                 raw,
                 action_space=action_space,
@@ -528,9 +549,10 @@ def main() -> None:
             if "torque" in action:
                 reply["torque"] = action["torque"]
             send(reply)
+        except _MissingGoalKey:
+            send({"ok": True, "action": {}})
         except Exception as exc:
-            tb_last = (traceback.format_exc().splitlines() or [type(exc).__name__])[-1]
-            send({"ok": False, "kind": "model", "error": _sanitize(f"runtime error: {tb_last}")})
+            send({"ok": False, "kind": "model", "error": _sanitize(f"runtime error: {_controller_error(exc)}")})
 
 
 if __name__ == "__main__":
