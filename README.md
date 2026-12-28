@@ -4,6 +4,7 @@
 
 <p>
   <a href="https://openmoss.ai/OpenETA-RL/"><img src="https://img.shields.io/badge/Project%20Page-openmoss.ai%2FOpenETA--RL-487AB0?style=flat-square" alt="Project Page"></a>
+  <a href="https://openmoss.ai/OpenETA-RL/ETA0-RL.pdf"><img src="https://img.shields.io/badge/Paper-Technical%20Report%20(PDF)-B31B1B?style=flat-square" alt="Technical Report PDF"></a>
   <a href="https://huggingface.co/OpenMOSS-Team/ETA-RL-27B"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Model-ETA--RL--27B-FFD21E?style=flat-square" alt="Hugging Face Model"></a>
   <a href="https://huggingface.co/OpenMOSS-Team/ETA-RL-27B-DSpine"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20DSpine-ETA--RL--27B--DSpine-F9A825?style=flat-square" alt="Hugging Face DSpine Drafter"></a>
   <a href="https://arxiv.org/abs/2608.03924"><img src="https://img.shields.io/badge/Prior%20Work%20(OpenETA)-arXiv%3A2608.03924-B31B1B?style=flat-square" alt="OpenETA arXiv"></a>
@@ -12,6 +13,7 @@
 </p>
 
 <p>
+  <a href="assets/ETA0-RL.pdf">Paper (PDF)</a> •
   <a href="#demo-video">Video</a> •
   <a href="#method-overview">Method</a> •
   <a href="#main-results">Results</a> •
@@ -43,7 +45,7 @@ Building embodied agents that generalize reliably across tasks, environments, an
 
 **η₀-RL** (**OpenETA-RL**) is a general **Robot-Use Agent (RUA)** trained from `Qwen3.8-27B` purely via simulation reinforcement learning with verifiable rewards (**RLVR**) and **zero human demonstrations**. We pair a flexible, transparent robotics environment across five open-source coding harnesses with automated trajectory and environment auditing, allowing RL to orchestrate the model's native reasoning, coding, and control priors through closed-loop physical feedback.
 
-> **Project Page:** [openmoss.ai/OpenETA-RL](https://openmoss.ai/OpenETA-RL/) &nbsp;|&nbsp; **Model Weights:** [OpenMOSS-Team/ETA-RL-27B](https://huggingface.co/OpenMOSS-Team/ETA-RL-27B) &nbsp;|&nbsp; **DSpine Drafter:** [OpenMOSS-Team/ETA-RL-27B-DSpine](https://huggingface.co/OpenMOSS-Team/ETA-RL-27B-DSpine) &nbsp;|&nbsp; **HF Collection:** [OpenMOSS-Team/openeta](https://huggingface.co/collections/OpenMOSS-Team/openeta)
+> **Paper:** [Technical Report (PDF)](assets/ETA0-RL.pdf) ([Direct View](https://openmoss.ai/OpenETA-RL/ETA0-RL.pdf)) &nbsp;|&nbsp; **Project Page:** [openmoss.ai/OpenETA-RL](https://openmoss.ai/OpenETA-RL/) &nbsp;|&nbsp; **Model Weights:** [OpenMOSS-Team/ETA-RL-27B](https://huggingface.co/OpenMOSS-Team/ETA-RL-27B) &nbsp;|&nbsp; **DSpine Drafter:** [OpenMOSS-Team/ETA-RL-27B-DSpine](https://huggingface.co/OpenMOSS-Team/ETA-RL-27B-DSpine) &nbsp;|&nbsp; **HF Collection:** [OpenMOSS-Team/openeta](https://huggingface.co/collections/OpenMOSS-Team/openeta)
 
 ### Key Highlights
 
