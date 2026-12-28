@@ -242,11 +242,11 @@ ETA_LLM_API_KEY=<api-key> uv run python scripts/run_real_pi.py \
 If you find **η₀-RL (OpenETA-RL)** or **OpenETA** useful in your research, please consider citing:
 
 ```bibtex
-@misc{openmoss2026eta0rl,
+@misc{openeta2026eta0rl,
   title  = {$\eta_0$-RL: Towards General Embodied Intelligence},
-  author = {OpenMOSS},
+  author = {{OpenETA Team}},
   year   = {2026},
-  url    = {https://github.com/OpenMOSS/OpenETA-RL}
+  url    = {https://openmoss.ai/OpenETA-RL/}
 }
 
 @article{chen2026openeta,
