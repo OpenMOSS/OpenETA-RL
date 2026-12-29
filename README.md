@@ -206,17 +206,18 @@ uv run python scripts/eval_control_v1.py score \
 Mirrors the simulation Clean MCP + `robot_sdk/` contract on a physical **Franka Research 3** + **Robotiq 2F-85** + **3× ZED RGB-D** setup (see [eta_runtime/real/README.md](eta_runtime/real/README.md) for wire protocol, safety limits, and controller modes):
 
 ```bash
-# 1. NUC: launch 1 kHz real-time control daemon
+# 1. NUC: launch 1 kHz daemon (starts DISARMED for read-only HIL Step 1)
 FR3_HOST=172.16.0.3 BIND_HOST=172.16.0.2 GRIPPER_PORT=/dev/ttyUSB0 bash scripts/start_nuc_server.sh
 
-# 2. PC2: fill configs/pc2.json and verify hardware-in-the-loop (steps 1–4)
+# 2. PC2: fill configs/pc2.json and run read-only HIL Step 1
 cp configs/pc2.example.json configs/pc2.json
 uv run python scripts/hil_verify.py --host 172.16.0.2 --pc2-config configs/pc2.json --step 1
 
-# 3. PC2: run a physical task with pi
+# 3. Verify E-stop & clear workspace, restart NUC with --armed (or --allow-remote-arm on an isolated link),
+#    complete HIL Steps 2–4, then run a physical task with pi:
 ETA_LLM_API_KEY=<api-key> uv run python scripts/run_real_pi.py \
   --output runs/demo-01 --nuc-host 172.16.0.2 --pc2-config configs/pc2.json \
-  --base-url https://<endpoint>/v1 --model <model> \
+  --base-url https://<endpoint>/v1 --model OpenMOSS-Team/ETA-RL-27B \
   --task "Pick up the red block and place it into the basket."
 ```
 

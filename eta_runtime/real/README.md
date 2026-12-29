@@ -40,7 +40,7 @@ A clean, safety-first split **NUC / PC2** runtime for agentic real-robot manipul
 ### Design Highlights
 - **Strict Privilege Separation**: The real-time NUC exclusively owns FCI, gripper, and force-torque hardware with zero LLM/MCP/user-code imports. The agent runs inside a network-isolated `bwrap` sandbox (with Linux Landlock support in `eta_runtime/landlock.py`) and reaches hardware solely through the authenticated MCP gateway.
 - **Safety-First Motion Supervision**:
-  - Standard-library TCP JSON-Lines transport (`wire.py`) with monotonic session/sequence numbering, 50 Hz telemetry push, and a **200 ms default deadman lease** (`120 ms` max sample age).
+  - Standard-library TCP JSON-Lines transport (`wire.py`) with monotonic session/sequence numbering, 50 Hz telemetry push, and a **200 ms default deadman lease** (`250 ms` max sample age).
   - Native 1 kHz `franky` reaction guards (`Measure.FORCE_X/Y/Z` norm + `Measure.REL_TIME`) attached *before* motion start.
   - Explicit machine-state lifecycle (`DISARMED → IDLE → RUNNING → STOPPING → IDLE`, latched `FAULT` requiring manual recovery — never silently auto-clearing reflexes).
 - **Capability-Driven Clean MCP Contract**: `observe`, `set_controller`, `execute`, and `submit` schemas plus `robot/robot_spec.json` are auto-generated directly from live NUC `get_capabilities()` telemetry.
