@@ -4,7 +4,8 @@
 
 <p>
   <a href="https://openmoss.ai/OpenETA-RL/"><img src="https://img.shields.io/badge/Project%20Page-openmoss.ai%2FOpenETA--RL-487AB0?style=flat-square" alt="Project Page"></a>
-  <a href="https://openmoss.ai/OpenETA-RL/ETA0-RL.pdf"><img src="https://img.shields.io/badge/Paper-Technical%20Report%20(PDF)-B31B1B?style=flat-square" alt="Technical Report PDF"></a>
+  <a href="https://arxiv.org/abs/2612.45317"><img src="https://img.shields.io/badge/arXiv-2612.45317-B31B1B?style=flat-square" alt="arXiv:2612.45317"></a>
+  <a href="https://openmoss.ai/OpenETA-RL/ETA0-RL.pdf"><img src="https://img.shields.io/badge/Paper-PDF-2E5AA8?style=flat-square" alt="Technical Report PDF"></a>
   <a href="https://huggingface.co/OpenMOSS-Team/ETA-RL-27B"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Model-ETA--RL--27B-FFD21E?style=flat-square" alt="Hugging Face Model"></a>
   <a href="https://huggingface.co/OpenMOSS-Team/ETA-RL-27B-DSpine"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20DSpine-ETA--RL--27B--DSpine-F9A825?style=flat-square" alt="Hugging Face DSpine Drafter"></a>
   <a href="https://arxiv.org/abs/2608.03924"><img src="https://img.shields.io/badge/Prior%20Work%20(OpenETA)-arXiv%3A2608.03924-B31B1B?style=flat-square" alt="OpenETA arXiv"></a>
@@ -13,6 +14,7 @@
 </p>
 
 <p>
+  <a href="https://arxiv.org/abs/2612.45317">arXiv</a> •
   <a href="assets/ETA0-RL.pdf">Paper (PDF)</a> •
   <a href="#demo-video">Video</a> •
   <a href="#method-overview">Method</a> •
@@ -45,7 +47,7 @@ Building embodied agents that generalize reliably across tasks, environments, an
 
 **η₀-RL** (**OpenETA-RL**) is a general **Robot-Use Agent (RUA)** trained from `Qwen3.8-27B` purely via simulation reinforcement learning with verifiable rewards (**RLVR**) and **zero human demonstrations**. We pair a flexible, transparent robotics environment across five open-source coding harnesses with automated trajectory and environment auditing, allowing RL to orchestrate the model's native reasoning, coding, and control priors through closed-loop physical feedback.
 
-> **Paper:** [Technical Report (PDF)](assets/ETA0-RL.pdf) ([Direct View](https://openmoss.ai/OpenETA-RL/ETA0-RL.pdf)) &nbsp;|&nbsp; **Project Page:** [openmoss.ai/OpenETA-RL](https://openmoss.ai/OpenETA-RL/) &nbsp;|&nbsp; **Model Weights:** [OpenMOSS-Team/ETA-RL-27B](https://huggingface.co/OpenMOSS-Team/ETA-RL-27B) &nbsp;|&nbsp; **DSpine Drafter:** [OpenMOSS-Team/ETA-RL-27B-DSpine](https://huggingface.co/OpenMOSS-Team/ETA-RL-27B-DSpine) &nbsp;|&nbsp; **HF Collection:** [OpenMOSS-Team/openeta](https://huggingface.co/collections/OpenMOSS-Team/openeta)
+> **Paper:** [arXiv:2612.45317](https://arxiv.org/abs/2612.45317) ([PDF](https://openmoss.ai/OpenETA-RL/ETA0-RL.pdf)) &nbsp;|&nbsp; **Project Page:** [openmoss.ai/OpenETA-RL](https://openmoss.ai/OpenETA-RL/) &nbsp;|&nbsp; **Model Weights:** [OpenMOSS-Team/ETA-RL-27B](https://huggingface.co/OpenMOSS-Team/ETA-RL-27B) &nbsp;|&nbsp; **DSpine Drafter:** [OpenMOSS-Team/ETA-RL-27B-DSpine](https://huggingface.co/OpenMOSS-Team/ETA-RL-27B-DSpine) &nbsp;|&nbsp; **HF Collection:** [OpenMOSS-Team/openeta](https://huggingface.co/collections/OpenMOSS-Team/openeta)
 
 ### Key Highlights
 
@@ -243,11 +245,15 @@ ETA_LLM_API_KEY=<api-key> uv run python scripts/run_real_pi.py \
 If you find **η₀-RL (OpenETA-RL)** or **OpenETA** useful in your research, please consider citing:
 
 ```bibtex
-@misc{openeta2026eta0rl,
-  title  = {$\eta_0$-RL: Towards General Embodied Intelligence},
-  author = {{OpenETA Team}},
-  year   = {2026},
-  url    = {https://openmoss.ai/OpenETA-RL/}
+@article{openeta2026eta0rl,
+  title         = {$\eta_0$-RL: Towards General Embodied Intelligence},
+  author        = {{OpenETA Team}},
+  journal       = {arXiv preprint arXiv:2612.45317},
+  archivePrefix = {arXiv},
+  eprint        = {2612.45317},
+  primaryClass  = {cs.RO},
+  year          = {2026},
+  url           = {https://arxiv.org/abs/2612.45317}
 }
 
 @article{chen2026openeta,
